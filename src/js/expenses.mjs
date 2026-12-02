@@ -27,8 +27,8 @@ const expenseIcons = {
 const surface = 'bg-[#151419]/80 border border-white/10 rounded-xl shadow-lg';
 const chartColors = {orange: '#f97316', comparison: '#64748b', extra: '#38bdf8', text: '#cbd5e1', grid: 'rgba(148, 163, 184, 0.18)'};
 
-function panelIcon(name) {
-    const badge = field('span', 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-400');
+function panelIcon(name, green = false) {
+    const badge = field('span', 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ' + (green ? 'bg-emerald-500/15 text-emerald-300' : 'bg-orange-500/10 text-orange-400'));
     badge.setAttribute('aria-hidden', 'true');
     badge.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="' + expenseIcons[name] + '"/></svg>';
     return badge;
@@ -73,6 +73,7 @@ export function createExpensePanel({root, client}) {
     const more = root.querySelector('[data-expense-more]');
     const selections = {supervisor: new Set(), coordenador: new Set(), gerente: new Set(), city: new Set(), category: new Set()};
     let entries = [];
+    let cardBalance = null;
     let charts = [];
     let syncedAt = '';
     let request = 0;
@@ -279,6 +280,7 @@ export function createExpensePanel({root, client}) {
         };
         const comparison = total(prior) ? new Intl.NumberFormat('pt-BR', {style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero'}).format(total(current) / total(prior) - 1) : '—';
         const cards = [
+            ['wallet', 'Saldo atual', cardBalance === null ? '—' : currency(cardBalance), 'Saldo total dos cartões iFood'],
             ['wallet', 'Gasto no mês', currency(total(current)), comparison + ' vs. ' + monthLabel(previous)],
             ['calendar', 'Gasto no mês anterior', currency(total(prior)), monthLabel(previous)],
             ['person', 'Pessoa com maior gasto', leading(people)],
@@ -288,10 +290,12 @@ export function createExpensePanel({root, client}) {
         ];
         summary.replaceChildren();
         for (const [icon, label, value, detail] of cards) {
-            const card = field('div', surface + ' min-w-0 p-4');
+            const isBalance = label === 'Saldo atual';
+            const compact = icon === 'calendar' || icon === 'person';
+            const card = field('div', surface + ' min-w-0' + (compact ? ' p-3' : ' p-4') + (isBalance ? ' border-emerald-500/40' : ''));
             const heading = field('div', 'flex items-center gap-2');
-            heading.append(panelIcon(icon), field('p', 'text-[11px] uppercase tracking-wider font-bold text-slate-300', label));
-            const totalStyle = icon === 'wallet' ? ' text-orange-400 text-2xl' : ' text-white text-lg';
+            heading.append(panelIcon(icon, isBalance), field('p', 'text-[11px] uppercase tracking-wider font-bold ' + (isBalance ? 'text-emerald-300' : 'text-slate-300'), label));
+            const totalStyle = isBalance ? ' text-emerald-300 text-xl' : icon === 'wallet' ? ' text-orange-400 text-xl' : compact ? ' text-white text-base' : ' text-white text-lg';
             card.append(heading, field('p', 'mt-3 break-words font-bold tabular-nums' + totalStyle, value));
             if (detail) card.append(field('p', 'text-xs mt-1 text-slate-400', detail));
             summary.append(card);
@@ -421,7 +425,7 @@ export function createExpensePanel({root, client}) {
         refresh.disabled = true;
         status.textContent = 'Carregando gastos…';
         try {
-            const {data, error} = await client.from('evolution_expense_snapshot').select('entries,synced_at').eq('singleton', true).maybeSingle();
+            const {data, error} = await client.from('evolution_expense_snapshot').select('entries,synced_at,card_balance_cents').eq('singleton', true).maybeSingle();
             if (id !== request) return;
             if (error) throw error;
             if (!data) {
@@ -431,6 +435,7 @@ export function createExpensePanel({root, client}) {
                 return;
             }
             entries = data.entries;
+            cardBalance = Number.isSafeInteger(data.card_balance_cents) ? data.card_balance_cents : null;
             syncedAt = new Date(data.synced_at).toLocaleString('pt-BR', {timeZone: 'America/Bahia'});
             const currentMonth = new Intl.DateTimeFormat('sv-SE', {year: 'numeric', month: '2-digit', timeZone: 'America/Bahia'}).format(new Date());
             const previousSelection = month.value || currentMonth;
@@ -455,6 +460,7 @@ export function createExpensePanel({root, client}) {
         download.disabled = true;
         clearCharts();
         entries = [];
+        cardBalance = null;
         syncedAt = '';
         results.hidden = true;
         filters.hidden = true;
