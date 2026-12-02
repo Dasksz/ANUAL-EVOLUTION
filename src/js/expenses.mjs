@@ -285,6 +285,14 @@ export function createExpensePanel({root, client}) {
         const visibleBalance = selectedPeople.size
             ? (matchingBalances.length ? total(matchingBalances) : null)
             : cardBalance;
+        const scopedBalances = selectedPeople.size ? matchingBalances : cardBalances;
+        const initialBalance = scopedBalances.length && scopedBalances.every(row => Number.isSafeInteger(row.initialCents))
+            ? scopedBalances.reduce((sum, row) => sum + row.initialCents, 0)
+            : null;
+        const consumed = initialBalance > 0 && visibleBalance !== null
+            ? new Intl.NumberFormat('pt-BR', {style: 'percent', maximumFractionDigits: 2})
+                .format((initialBalance - visibleBalance) / initialBalance)
+            : null;
         const balanceLabel = selectedPeople.size ? 'Saldo dos cartões selecionados' : 'Saldo total dos cartões iFood';
         const cards = [
             ['wallet', 'Saldo atual', visibleBalance === null ? '—' : currency(visibleBalance), balanceLabel],
@@ -304,6 +312,12 @@ export function createExpensePanel({root, client}) {
             heading.append(panelIcon(icon, isBalance), field('p', 'text-[11px] uppercase tracking-wider font-bold ' + (isBalance ? 'text-emerald-300' : 'text-slate-300'), label));
             const totalStyle = isBalance ? ' text-emerald-300 text-xl' : icon === 'wallet' ? ' text-orange-400 text-xl' : compact ? ' text-white text-base' : ' text-white text-lg';
             card.append(heading, field('p', 'mt-3 break-words font-bold tabular-nums' + totalStyle, value));
+            if (isBalance) {
+                const initialText = 'Saldo inicial: ' + (initialBalance === null ? '—' : currency(initialBalance));
+                const line = field('p', 'mt-1 text-xs font-semibold text-emerald-300', initialText);
+                if (consumed !== null) line.append(document.createTextNode(' · ' + consumed + ' consumido'));
+                card.append(line);
+            }
             if (detail) card.append(field('p', 'text-xs mt-1 text-slate-400', detail));
             summary.append(card);
         }
@@ -444,7 +458,7 @@ export function createExpensePanel({root, client}) {
             entries = data.entries;
             cardBalances = Array.isArray(data.card_balances)
                 ? data.card_balances.filter(row => typeof row?.person === 'string' && Number.isSafeInteger(row.cents))
-                    .map(row => ({person: row.person, amount: row.cents}))
+                    .map(row => ({person: row.person, amount: row.cents, initialCents: row.initialCents}))
                 : [];
             cardBalance = Number.isSafeInteger(data.card_balance_cents) ? data.card_balance_cents : null;
             syncedAt = new Date(data.synced_at).toLocaleString('pt-BR', {timeZone: 'America/Bahia'});
