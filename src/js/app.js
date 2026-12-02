@@ -1066,6 +1066,13 @@ function getActiveExportView() {
     const presentationAnoSelect = document.getElementById('presentation-ano-select');
     const presentationMesSelect = document.getElementById('presentation-mes-select');
 
+    const promoterClosingFile = document.getElementById('presentation-promoters-file');
+    const promoterClosingStatus = document.getElementById('presentation-promoters-status');
+    const promoterClosingHint = 'Use o Excel mensal exportado no Dash de Promotores.';
+    promoterClosingFile?.addEventListener('change', () => {
+        promoterClosingStatus.textContent = promoterClosingFile.files[0]?.name || promoterClosingHint;
+    });
+
     let presentationAvailableFilters = null;
 
     async function loadPresentationFilters() {
@@ -1101,6 +1108,10 @@ function getActiveExportView() {
 
     function closePresentationModal() {
         presentationModal.classList.add('hidden');
+        if (promoterClosingFile) {
+            promoterClosingFile.value = '';
+            promoterClosingStatus.textContent = promoterClosingHint;
+        }
         presentationAnoSelect.value = '';
         presentationMesSelect.innerHTML = '<option value="">Selecione o Ano Primeiro</option>';
         presentationMesSelect.disabled = true;
@@ -1155,12 +1166,43 @@ function getActiveExportView() {
     }
 
     if (generatePresentationBtn) {
-        generatePresentationBtn.addEventListener('click', () => {
+        generatePresentationBtn.addEventListener('click', async () => {
             const ano = presentationAnoSelect.value;
             const mes = presentationMesSelect.value;
-            if (ano && mes) {
-                window.open(`presentation.html?ano=${ano}&mes=${mes}`, '_blank');
+            if (!ano || !mes) return;
+            const url = 'presentation.html?' + new URLSearchParams({ano, mes});
+            const file = promoterClosingFile?.files[0];
+            if (!file) {
+                window.open(url, '_blank');
                 closePresentationModal();
+                return;
+            }
+            const tab = window.open('', '_blank');
+            if (!tab) {
+                promoterClosingStatus.textContent = 'Permita pop-ups para abrir a apresentação.';
+                return;
+            }
+            generatePresentationBtn.disabled = true;
+            promoterClosingStatus.textContent = 'Lendo o fechamento de promotores…';
+            try {
+                const {readPromoterClosing, promoterClosingKey} = await import('./presentation-promoters.mjs?v=1');
+                if (!/\.xlsx$/i.test(file.name)) throw new Error('Selecione um arquivo .xlsx.');
+                if (file.size > 30 * 1024 * 1024) throw new Error('O Excel deve ter até 30 MB.');
+                let workbook;
+                try {
+                    workbook = XLSX.read(await file.arrayBuffer(), {type: 'array'});
+                } catch {
+                    throw new Error('Não foi possível abrir esse Excel. Exporte novamente pelo Dash de Promotores.');
+                }
+                const closing = readPromoterClosing(workbook, XLSX, ano, mes);
+                tab.sessionStorage.setItem(promoterClosingKey, JSON.stringify(closing));
+                tab.location.replace(url + '&promotores=1');
+                closePresentationModal();
+            } catch (error) {
+                tab.close();
+                promoterClosingStatus.textContent = error.message;
+            } finally {
+                generatePresentationBtn.disabled = !presentationAnoSelect.value || !presentationMesSelect.value;
             }
         });
     }

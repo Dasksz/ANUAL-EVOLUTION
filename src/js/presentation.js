@@ -1,3 +1,4 @@
+import {addPromoterSlides, promoterClosingKey} from "./presentation-promoters.mjs?v=1";
 import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-rankings";
 import { cascadeFilters } from "./loja-perfeita-filters.mjs?v=20261113-coordinator";
 import { renderDispute } from "./presentation-dispute.mjs?v=20261001-all-rankings";
@@ -144,6 +145,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       renderSlides(rpcData);
+      if (urlParams.get('promotores') === '1') {
+        try {
+          const closing = JSON.parse(sessionStorage.getItem(promoterClosingKey) || 'null');
+          if (!closing || closing.year !== Number(rpcData.meta.curr.ano) || closing.month !== Number(rpcData.meta.curr.mes)) {
+            throw new Error('O Excel dos promotores não está disponível para esse período.');
+          }
+          const anchor = document.getElementById('presentation-thanks-slide');
+          addPromoterSlides(anchor, closing);
+          swiper.update();
+          swiper.pagination?.render();
+          swiper.pagination?.update();
+        } catch (error) {
+          console.error('Erro ao incluir fechamento dos promotores:', error);
+          alert('Não foi possível incluir o fechamento de promotores. Gere a apresentação novamente com o Excel.');
+        }
+      }
       
       // Init new slides
       if (typeof window.renderCategoriasDispute === 'function') {

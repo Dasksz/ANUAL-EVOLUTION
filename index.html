@@ -3077,6 +3077,12 @@
                     </select>
                 </div>
             </div>
+            <div class="mt-4">
+                <label for="presentation-promoters-file" class="block text-sm font-semibold text-slate-200 mb-1">Incluir fechamento de Promotores (opcional)</label>
+                <input type="file" id="presentation-promoters-file" accept=".xlsx" aria-describedby="presentation-promoters-status" class="block w-full text-sm text-slate-300 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white">
+                <p id="presentation-promoters-status" role="status" class="text-xs text-slate-400 mt-1">Use o Excel mensal exportado no Dash de Promotores.</p>
+            </div>
+
 
             <div class="mt-6 flex justify-end gap-3">
                 <button id="close-presentation-modal-btn" class="text-sm text-slate-500 hover:text-white px-3 py-2 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">Cancelar</button>
@@ -3338,7 +3344,7 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-3 w-80 sm:w-96 pointer-events-none"></div>
 
-    <script type="module" src="src/js/app.js?v=20261202-expenses-initial-balance"></script>
+    <script type="module" src="src/js/app.js?v=20261202-promoter-closing"></script>
     <script type="module" src="src/js/goal-meetings.mjs?v=20261008-5"></script>
     <script type="module" src="src/js/management-entry.mjs?v=20261008-1"></script>
 
