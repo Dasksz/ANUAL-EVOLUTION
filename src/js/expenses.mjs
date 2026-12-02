@@ -74,6 +74,7 @@ export function createExpensePanel({root, client}) {
     const selections = {supervisor: new Set(), coordenador: new Set(), gerente: new Set(), city: new Set(), category: new Set()};
     let entries = [];
     let cardBalance = null;
+    let cardBalances = [];
     let charts = [];
     let syncedAt = '';
     let request = 0;
@@ -279,8 +280,14 @@ export function createExpensePanel({root, client}) {
             return item ? item.label + ' · ' + currency(item.current) : '—';
         };
         const comparison = total(prior) ? new Intl.NumberFormat('pt-BR', {style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero'}).format(total(current) / total(prior) - 1) : '—';
+        const selectedPeople = new Set([...selections.supervisor, ...selections.coordenador, ...selections.gerente]);
+        const matchingBalances = cardBalances.filter(row => selectedPeople.has(normalized(row.person)));
+        const visibleBalance = selectedPeople.size
+            ? (matchingBalances.length ? total(matchingBalances) : null)
+            : cardBalance;
+        const balanceLabel = selectedPeople.size ? 'Saldo dos cartões selecionados' : 'Saldo total dos cartões iFood';
         const cards = [
-            ['wallet', 'Saldo atual', cardBalance === null ? '—' : currency(cardBalance), 'Saldo total dos cartões iFood'],
+            ['wallet', 'Saldo atual', visibleBalance === null ? '—' : currency(visibleBalance), balanceLabel],
             ['wallet', 'Gasto no mês', currency(total(current)), comparison + ' vs. ' + monthLabel(previous)],
             ['calendar', 'Gasto no mês anterior', currency(total(prior)), monthLabel(previous)],
             ['person', 'Pessoa com maior gasto', leading(people)],
@@ -425,7 +432,7 @@ export function createExpensePanel({root, client}) {
         refresh.disabled = true;
         status.textContent = 'Carregando gastos…';
         try {
-            const {data, error} = await client.from('evolution_expense_snapshot').select('entries,synced_at,card_balance_cents').eq('singleton', true).maybeSingle();
+            const {data, error} = await client.from('evolution_expense_snapshot').select('entries,synced_at,card_balance_cents,card_balances').eq('singleton', true).maybeSingle();
             if (id !== request) return;
             if (error) throw error;
             if (!data) {
@@ -435,6 +442,10 @@ export function createExpensePanel({root, client}) {
                 return;
             }
             entries = data.entries;
+            cardBalances = Array.isArray(data.card_balances)
+                ? data.card_balances.filter(row => typeof row?.person === 'string' && Number.isSafeInteger(row.cents))
+                    .map(row => ({person: row.person, amount: row.cents}))
+                : [];
             cardBalance = Number.isSafeInteger(data.card_balance_cents) ? data.card_balance_cents : null;
             syncedAt = new Date(data.synced_at).toLocaleString('pt-BR', {timeZone: 'America/Bahia'});
             const currentMonth = new Intl.DateTimeFormat('sv-SE', {year: 'numeric', month: '2-digit', timeZone: 'America/Bahia'}).format(new Date());
@@ -461,6 +472,7 @@ export function createExpensePanel({root, client}) {
         clearCharts();
         entries = [];
         cardBalance = null;
+        cardBalances = [];
         syncedAt = '';
         results.hidden = true;
         filters.hidden = true;
