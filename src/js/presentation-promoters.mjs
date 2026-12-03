@@ -305,10 +305,14 @@ function addSalesSlides(anchor, data) {
         ];
         for (const [index, scope] of scopes.entries()) {
             scope.filters.replaceChildren();
+            scope.controls = {};
+            let metricControl;
             for (const [field, label, all, choices] of filters) {
                 if (scope.top && field === 'metric') continue;
-                const wrap = element('div', 'promoters-filter');
-                const captionLabel = element('label', '', label);
+                const isMetric = field === 'metric';
+                const wrap = element('div', isMetric
+                    ? 'promoters-filter promoters-chart-filter swiper-no-swiping' : 'promoters-filter');
+                const captionLabel = element('label', isMetric ? 'promoters-chart-filter-label' : '', label);
                 const select = element('select', '');
                 select.id = 'promoters-' + index + '-' + field;
                 captionLabel.htmlFor = select.id;
@@ -324,10 +328,12 @@ function addSalesSlides(anchor, data) {
                     const hierarchy = ['segment', 'branch', 'co', 'promoter'];
                     if (hierarchy.includes(field)) hierarchy.slice(hierarchy.indexOf(field) + 1).forEach(name => { state[name] = ''; });
                     render();
-                    scope.filters.querySelectorAll('select')[filters.findIndex(filter => filter[0] === field)]?.focus();
+                    scope.controls[field]?.focus();
                 });
                 wrap.append(select);
-                scope.filters.append(wrap);
+                scope.controls[field] = select;
+                if (isMetric) metricControl = wrap;
+                else scope.filters.append(wrap);
             }
 
             const host = scope.content;
@@ -370,7 +376,7 @@ function addSalesSlides(anchor, data) {
                 host.append(cards);
             }
             rows.sort((a, b) => b[metric] - a[metric] || b[goal] - a[goal] || compare(a.label, b.label));
-            renderSalesBars(host, rows.slice(0, 6), metric);
+            renderSalesBars(host, rows.slice(0, 6), metric, metricControl);
             renderSalesTable(host, 'Detalhamento por ' + scope.label.toLowerCase(),
                 [scope.label, 'Faturamento', 'Positivação', 'Volume', 'Bonificação'],
                 rows.map(row => [row.label,
@@ -470,8 +476,7 @@ function rankingProgress(row, ranked) {
     return cell;
 }
 
-function renderSalesBars(host, rows, metric) {
-    if (!rows.length) return;
+function renderSalesBars(host, rows, metric, metricControl) {
     const goal = metric + 'Goal';
     const format = metric === 'revenue' ? money : integer;
     const max = Math.max(1, ...rows.flatMap(row => [row[metric], row[goal]]));
@@ -480,7 +485,13 @@ function renderSalesBars(host, rows, metric) {
     heading.append(element('h3', '', (metric === 'revenue' ? 'Faturamento' : 'Positivação') + ' · maiores realizados'));
     const legend = element('div', 'promoters-chart-legend');
     legend.append(element('span', 'promoters-legend-key', 'Realizado'), element('span', 'promoters-legend-key promoters-legend-goal', 'Meta'));
-    heading.append(legend);
+    heading.append(metricControl);
+    if (rows.length) heading.append(legend);
+    if (!rows.length) {
+        chart.append(heading, element('p', 'promoters-chart-empty', 'Sem dados para o gráfico neste recorte.'));
+        host.append(chart);
+        return;
+    }
     const lines = element('div', 'promoters-chart-lines');
     for (const row of rows) {
         const line = element('div', 'promoters-chart-line');

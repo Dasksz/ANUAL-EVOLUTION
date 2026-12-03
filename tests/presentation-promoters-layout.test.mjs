@@ -39,6 +39,13 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         assert.ok(slides.every(slide => slide.querySelectorAll('h2')[0].className === 'section-title'));
         assert.equal(slides[0].querySelectorAll('select').length, 5);
         assert.equal(slides[3].querySelectorAll('select').length, 4);
+        for (const [index, slide] of slides.slice(0, 3).entries()) {
+            const filters = slide.children.find(node => node.className?.startsWith('promoters-filters'));
+            const chart = slide.querySelectorAll('section').find(node => node.className.includes('promoters-chart'));
+            assert.equal(filters.querySelectorAll('select').length, 4);
+            assert.deepEqual(chart.querySelectorAll('select').map(select => select.id), ['promoters-' + index + '-metric']);
+        }
+
         assert.deepEqual(slides[0].querySelectorAll('thead')[0].querySelectorAll('th').map(th => th.text()),
             ['Filial', 'Faturamento', 'Positivação', 'Volume', 'Bonificação']);
         assert.match(slides[0].querySelectorAll('tbody')[0].text(), /Saldo:.*Meta volume:/);
@@ -57,6 +64,7 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         assert.equal(ranking().length, 1);
         assert.match(ranking()[0].text(), /Bruno.*50%/);
         filter(4, 'positive');
+        assert.equal(slides[1].querySelectorAll('select')[4].value, 'positive');
         assert.match(slides[0].querySelectorAll('h3').map(title => title.text()).join(' '), /Positivação · maiores realizados/);
     } finally {
         delete globalThis.document;

@@ -1,4 +1,4 @@
-import {addPromoterSlides, promoterClosingKey} from "./presentation-promoters.mjs?v=4";
+import {addPromoterSlides, promoterClosingKey} from "./presentation-promoters.mjs?v=5";
 import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-rankings";
 import { cascadeFilters } from "./loja-perfeita-filters.mjs?v=20261113-coordinator";
 import { renderDispute } from "./presentation-dispute.mjs?v=20261001-all-rankings";
