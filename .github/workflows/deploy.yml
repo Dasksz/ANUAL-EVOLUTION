@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -16,6 +17,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,8 +49,24 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+          name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Wait for Pages artifact to be indexed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..12}; do
+            count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              -X GET -f "name=$PAGES_ARTIFACT" --jq '.artifacts | map(select(.expired == false)) | length')" || count=0
+            if [ "$count" = 1 ]; then exit 0; fi
+            sleep 4
+          done
+          echo 'Pages artifact was not visible to the deployment API.'
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
 
