@@ -16,12 +16,15 @@ export function readPromoterClosing(workbook, xlsx, year, month) {
     const period = new Intl.DateTimeFormat('pt-BR', {month: 'long', year: 'numeric', timeZone: 'UTC'})
         .format(new Date(Date.UTC(Number(year), Number(month) - 1, 1)));
     const sourcePeriod = read('Índice').find(row => key(row.Item) === 'periodo')?.Descrição;
+    if (sourcePeriod && key(sourcePeriod) !== key(period)) {
+        throw new Error('O Excel é de ' + sourcePeriod + '. Selecione o arquivo de ' + period + '.');
+    }
+    if (sourcePeriod && salesSheets.some(name => workbook.Sheets[name])) {
+        return readSalesClosing(read, period, year, month);
+    }
     const summary = read('Resumo por promotor');
     if (!sourcePeriod || !summary.length || !summary.every(row => codeOf(row) && row.Promotor && 'Meta pesquisas' in row)) {
         throw new Error('Selecione o Excel de fechamento mensal exportado pelo Dash de Promotores.');
-    }
-    if (key(sourcePeriod) !== key(period)) {
-        throw new Error('O Excel é de ' + sourcePeriod + '. Selecione o arquivo de ' + period + '.');
     }
     const available = new Set(summary.map(codeOf));
     const scoped = name => read(name).filter(row => available.has(codeOf(row)));
@@ -144,6 +147,8 @@ export function addPromoterSlides(anchor, data) {
         host.append(wrapper);
     };
 
+    if (data.kind === 'sales') return addSalesSlides(data, makeSlide, table);
+
     const t = data.totals;
     const overview = makeSlide('Execução do mês', 'Cobertura da carteira e entrega frente às metas de execução.');
     const cards = element('div', 'grid grid-cols-2 xl:grid-cols-4 gap-3');
@@ -210,4 +215,189 @@ export function addPromoterSlides(anchor, data) {
         }
         execution.append(gallery);
     }
+}
+
+const salesSheets = ['Por filial', 'Por co-coordenador', 'Por promotor'];
+const salesFields = {
+    revenueGoal: 'Meta faturamento (R$)', revenue: 'Faturamento realizado (R$)',
+    positiveGoal: 'Meta positivação', positive: 'Positivação realizada',
+    volumeGoal: 'Meta volume', weight: 'Peso vendido (kg)', bonus: 'Bonificação (R$)',
+};
+
+function readSalesClosing(read, period, year, month) {
+    const rows = salesSheets.map((sheet, level) => {
+        const source = read(sheet);
+        if (!source.length || source.some(row => !row.Segmento || !row.Filial ||
+            (level >= 1 && !row['Co-coordenador']) || (level === 2 && (!codeOf(row) || !row.Promotor)) ||
+            Object.values(salesFields).some(field => typeof row[field] !== 'number' || !Number.isFinite(row[field])))) {
+            throw new Error('A aba "' + sheet + '" está vazia ou tem colunas de vendas inválidas.');
+        }
+        return source.map(row => ({
+            segment: String(row.Segmento), branch: String(row.Filial),
+            co: String(row['Código co-coordenador'] || row['Co-coordenador'] || ''),
+            coName: String(row['Co-coordenador'] || ''),
+            promoter: codeOf(row), promoterName: String(row.Promotor || ''),
+            ...Object.fromEntries(Object.entries(salesFields).map(([name, column]) => [name, row[column]])),
+        }));
+    });
+    return {kind: 'sales', period, year: Number(year), month: Number(month), rows};
+}
+
+function groupSales(rows, identify) {
+    const groups = new Map();
+    for (const row of rows) {
+        const [id, label] = identify(row);
+        if (!groups.has(id)) groups.set(id, {label, ...Object.fromEntries(Object.keys(salesFields).map(field => [field, 0]))});
+        const group = groups.get(id);
+        for (const field of Object.keys(salesFields)) group[field] += row[field];
+    }
+    return [...groups.values()];
+}
+
+function addSalesSlides(data, makeSlide, table) {
+    const [branches, teams, promoters] = data.rows;
+    const segments = [...new Set(promoters.map(row => row.segment))];
+    const state = {segment: segments.find(value => key(value) === 'geral pepsico') || segments[0],
+        branch: '', co: '', promoter: '', metric: 'revenue'};
+    const compare = (a, b) => a.localeCompare(b, 'pt-BR', {numeric: true});
+    const branchName = row => /^\d+$/.test(row.branch) ? 'Filial ' + row.branch : row.branch;
+    const branchGroup = row => [row.branch, branchName(row)];
+    const teamGroup = row => [row.co, row.coName];
+    const promoterGroup = row => [row.promoter, row.promoterName];
+    const scopes = [
+        {title: 'Vendas dos promotores por filial', group: branchGroup, label: 'Filial'},
+        {title: 'Vendas por co-coordenador', group: teamGroup, label: 'Co-coordenador'},
+        {title: 'Vendas por promotor', group: promoterGroup, label: 'Promotor'},
+        {title: 'Top 10 promotores por atingimento de faturamento', group: promoterGroup, label: 'Promotor', top: true},
+    ];
+    for (const scope of scopes) {
+        const slide = makeSlide(scope.title, scope.top
+            ? 'Ranking pelo percentual da meta de faturamento. Participam os promotores com meta maior que zero.'
+            : 'Metas e resultados da carteira vinculada aos promotores. Bonificações são exibidas separadamente.');
+        scope.filters = element('div', 'grid grid-cols-2 md:grid-cols-5 gap-3 mb-4 swiper-no-swiping');
+        scope.content = element('div', 'swiper-no-swiping');
+        slide.append(scope.filters, scope.content);
+    }
+
+    function render() {
+        const segmentRows = promoters.filter(row => row.segment === state.segment);
+        const branchRows = segmentRows.filter(row => !state.branch || row.branch === state.branch);
+        const teamRows = branchRows.filter(row => !state.co || row.co === state.co);
+        const selected = teamRows.filter(row => !state.promoter || row.promoter === state.promoter);
+        const scopedBranches = state.co || state.promoter ? selected : branches.filter(row =>
+            row.segment === state.segment && (!state.branch || row.branch === state.branch));
+        const scopedTeams = state.promoter ? selected : teams.filter(row => row.segment === state.segment &&
+            (!state.branch || row.branch === state.branch) && (!state.co || row.co === state.co));
+        const sources = [scopedBranches, scopedTeams, selected, selected];
+        const options = (rows, identify) => [...new Map(rows.map(identify))].sort((a, b) => compare(a[1], b[1]));
+        const filters = [
+            ['segment', 'Segmento', '', segments.map(value => [value, value])],
+            ['branch', 'Filial', 'Todas', options(segmentRows, branchGroup)],
+            ['co', 'Co-coordenador', 'Todos', options(branchRows, teamGroup)],
+            ['promoter', 'Promotor', 'Todos', options(teamRows, promoterGroup)],
+            ['metric', 'Indicador do gráfico', '', [['revenue', 'Faturamento'], ['positive', 'Positivação']]],
+        ];
+        for (const [index, scope] of scopes.entries()) {
+            scope.filters.replaceChildren();
+            for (const [field, label, all, choices] of filters) {
+                if (scope.top && field === 'metric') continue;
+                const wrap = element('label', 'text-xs text-slate-300');
+                wrap.append(element('span', 'block mb-1', label));
+                const select = element('select', 'w-full rounded-lg bg-slate-900 text-white border border-white/20 p-2');
+                for (const [value, caption] of all ? [['', all], ...choices] : choices) {
+                    const option = element('option', '', caption);
+                    option.value = value;
+                    select.append(option);
+                }
+                select.value = state[field];
+                select.addEventListener('change', () => {
+                    state[field] = select.value;
+                    const hierarchy = ['segment', 'branch', 'co', 'promoter'];
+                    if (hierarchy.includes(field)) hierarchy.slice(hierarchy.indexOf(field) + 1).forEach(name => { state[name] = ''; });
+                    render();
+                    scope.filters.querySelectorAll('select')[filters.findIndex(filter => filter[0] === field)]?.focus();
+                });
+                wrap.append(select);
+                scope.filters.append(wrap);
+            }
+
+            const host = scope.content;
+            host.replaceChildren();
+            const metric = scope.top ? 'revenue' : state.metric;
+            const goal = metric + 'Goal';
+            const rows = groupSales(sources[index], scope.group);
+            if (scope.top) {
+                const ranked = rows.filter(row => row.revenueGoal > 0)
+                    .sort((a, b) => b.revenue / b.revenueGoal - a.revenue / a.revenueGoal ||
+                        b.revenue - a.revenue || compare(a.label, b.label)).slice(0, 10);
+                renderSalesBars(host, ranked, metric, true);
+                table(host, ['Posição', 'Promotor', 'Meta faturamento', 'Realizado', '% da meta', 'Saldo para meta'],
+                    ranked.map((row, position) => [position + 1, row.label, money.format(row.revenueGoal), money.format(row.revenue),
+                        rate(row.revenue, row.revenueGoal), money.format(row.revenueGoal - row.revenue)]));
+                continue;
+            }
+            const total = groupSales(sources[index], () => ['', ''])[0];
+            if (total) {
+                const cards = element('div', 'grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4');
+                for (const [label, value, detail] of [
+                    ['Faturamento realizado', money.format(total.revenue),
+                        total.revenueGoal > 0 ? 'Meta ' + money.format(total.revenueGoal) + ' · ' + rate(total.revenue, total.revenueGoal) : 'Sem meta de faturamento'],
+                    ['PDVs positivados', integer.format(total.positive),
+                        total.positiveGoal > 0 ? 'Meta ' + integer.format(total.positiveGoal) + ' · ' + rate(total.positive, total.positiveGoal) : 'Sem meta de positivação'],
+                    ['Peso vendido', integer.format(total.weight) + ' kg', total.volumeGoal > 0 ? 'Meta volume ' + integer.format(total.volumeGoal) : ''],
+                    ['Bonificação', money.format(total.bonus), 'Valor registrado em bonificações'],
+                ]) {
+                    const card = element('div', 'rounded-xl border border-white/10 bg-white/5 p-4');
+                    card.append(element('p', 'text-xs font-bold text-slate-300', label),
+                        element('strong', 'block text-xl text-white my-1', value),
+                        element('p', 'text-xs text-fuchsia-300', detail));
+                    cards.append(card);
+                }
+                host.append(cards);
+            }
+            rows.sort((a, b) => b[metric] - a[metric] || b[goal] - a[goal] || compare(a.label, b.label));
+            renderSalesBars(host, rows.slice(0, 6), metric, false);
+            const goals = (value, target, formatter) => [target > 0 ? formatter.format(target) : '—',
+                formatter.format(value), rate(value, target), target > 0 ? formatter.format(target - value) : '—'];
+            table(host, [scope.label, 'Meta faturamento', 'Faturamento', '% faturamento', 'Saldo faturamento',
+                'Meta positivação', 'Positivados', '% positivação', 'Saldo positivação', 'Meta volume', 'Peso (kg)', 'Bonificação'],
+                rows.map(row => [row.label, ...goals(row.revenue, row.revenueGoal, money),
+                    ...goals(row.positive, row.positiveGoal, integer), row.volumeGoal > 0 ? integer.format(row.volumeGoal) : '—',
+                    integer.format(row.weight), money.format(row.bonus)]));
+        }
+    }
+    render();
+}
+
+function renderSalesBars(host, rows, metric, top) {
+    if (!rows.length) return;
+    const goal = metric + 'Goal';
+    const format = metric === 'revenue' ? money : integer;
+    const max = Math.max(1, ...rows.flatMap(row => top ? [row[metric] / row[goal]] : [row[metric], row[goal]]));
+    const chart = element('div', 'rounded-xl border border-white/10 bg-white/5 p-4 space-y-2');
+    chart.append(element('h3', 'font-bold text-white', top ? 'Atingimento da meta de faturamento' :
+        (metric === 'revenue' ? 'Faturamento' : 'Positivação') + ' · maiores realizados'),
+        element('p', 'text-xs text-slate-300', top ? 'Rosa = atingimento · marca vertical = 100%' : 'Rosa = realizado · cinza = meta'));
+    for (const [index, row] of rows.entries()) {
+        const line = element('div', 'grid sm:grid-cols-2 gap-1 sm:gap-3 items-center');
+        const caption = top ? rate(row[metric], row[goal]) :
+            format.format(row[metric]) + ' / ' + (row[goal] > 0 ? format.format(row[goal]) : '—');
+        line.append(element('p', 'text-sm text-slate-200', (top ? (index + 1) + '. ' : '') + row.label + ' · ' + caption));
+        const track = element('div', 'relative rounded bg-white/5 space-y-1');
+        track.setAttribute('aria-hidden', 'true');
+        for (const [value, color] of top ? [[row[metric] / row[goal], 'bg-fuchsia-500']] :
+            [[row[metric], 'bg-fuchsia-500'], [row[goal], 'bg-slate-400']]) {
+            const bar = element('div', 'h-2 rounded ' + color);
+            bar.style.width = (100 * Math.max(0, value) / max) + '%';
+            track.append(bar);
+        }
+        if (top) {
+            const marker = element('div', 'absolute top-0 bottom-0 w-px bg-white');
+            marker.style.left = (100 / max) + '%';
+            track.append(marker);
+        }
+        line.append(track);
+        chart.append(line);
+    }
+    host.append(chart);
 }

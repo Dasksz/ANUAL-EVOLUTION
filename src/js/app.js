@@ -1184,7 +1184,7 @@ function getActiveExportView() {
             generatePresentationBtn.disabled = true;
             promoterClosingStatus.textContent = 'Lendo o fechamento de promotores…';
             try {
-                const {readPromoterClosing, promoterClosingKey} = await import('./presentation-promoters.mjs?v=1');
+                const {readPromoterClosing, promoterClosingKey} = await import('./presentation-promoters.mjs?v=2');
                 if (!/\.xlsx$/i.test(file.name)) throw new Error('Selecione um arquivo .xlsx.');
                 if (file.size > 30 * 1024 * 1024) throw new Error('O Excel deve ter até 30 MB.');
                 let workbook;
