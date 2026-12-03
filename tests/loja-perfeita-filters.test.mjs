@@ -24,14 +24,14 @@ test('network groups participate in cascading and reset restores all options',()
  assert.deepEqual(cascadeFilters(rows,{redes:'C/ REDE'}).options.vendedores,['B','C']);
 });
 
-test('coordinator is independent of supervisor and shared portfolios remain selectable', () => {
+test('co-coordinator is independent of supervisor and shared portfolios remain selectable', () => {
  const portfolios = [
-  {supervisores:'ROMULO',coordenadores:['LEONIR','ANA'],vendedores:'A'},
-  {supervisores:'TIAGO',coordenadores:['LEONIR'],vendedores:'B'},
-  {supervisores:'ROMULO',coordenadores:[],vendedores:'C'}
+  {supervisores:'ROMULO',cocoordenadores:['LEONIR','ANA'],vendedores:'A'},
+  {supervisores:'TIAGO',cocoordenadores:['LEONIR'],vendedores:'B'},
+  {supervisores:'ROMULO',cocoordenadores:[],vendedores:'C'}
  ];
- assert.deepEqual(cascadeFilters(portfolios,{coordenadores:'LEONIR'}).options.supervisores,['ROMULO','TIAGO']);
+ assert.deepEqual(cascadeFilters(portfolios,{cocoordenadores:'LEONIR'}).options.supervisores,['ROMULO','TIAGO']);
  assert.deepEqual(cascadeFilters(portfolios,{supervisores:'ROMULO'}).options.vendedores,['A','C']);
- assert.deepEqual(cascadeFilters(portfolios,{supervisores:'ROMULO',coordenadores:'LEONIR'}).options.vendedores,['A']);
- assert.deepEqual(cascadeFilters(portfolios,{}).options.coordenadores,['ANA','LEONIR']);
+ assert.deepEqual(cascadeFilters(portfolios,{supervisores:'ROMULO',cocoordenadores:'LEONIR'}).options.vendedores,['A']);
+ assert.deepEqual(cascadeFilters(portfolios,{}).options.cocoordenadores,['ANA','LEONIR']);
 });

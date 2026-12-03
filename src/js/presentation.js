@@ -3,6 +3,11 @@ import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-ran
 import { cascadeFilters } from "./loja-perfeita-filters.mjs?v=20261113-coordinator";
 import { renderDispute } from "./presentation-dispute.mjs?v=20261001-all-rankings";
 import supabase from "./supabase.js";
+import { rankClosingVendors } from "./presentation-top-ranking.mjs?v=1";
+import {
+  buildClosingBranchTargets, buildClosingTargets, closingAttainment,
+  closingEntityCode, closingSupervisorBranch, kilogramsToTonnes,
+} from "./presentation-targets.mjs?v=20261203";
 
 // Improve Chart.js resolution
 if (typeof window !== 'undefined' && typeof window.Chart !== 'undefined') {
@@ -98,6 +103,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (closeRankingBtn) closeRankingBtn.addEventListener("click", closeRankingModal);
   if (rankingBackdrop) rankingBackdrop.addEventListener("click", closeRankingModal);
 
+  let closingTargets = buildClosingTargets([], []);
+
+  async function loadClosingTargets(period) {
+    const args = { p_ano: Number(period?.ano), p_mes: Number(period?.mes) };
+    if (!Number.isInteger(args.p_ano) || !Number.isInteger(args.p_mes)) return buildClosingTargets([], []);
+    const rows = await Promise.all(["get_metas_planilha", "get_metas_sv"].map(async (rpc) => {
+      try {
+        const { data, error } = await supabase.rpc(rpc, args);
+        if (error) throw error;
+        return data;
+      } catch (error) {
+        console.warn("Metas do fechamento temporariamente indisponíveis:", rpc, error);
+        return [];
+      }
+    }));
+    return buildClosingTargets(rows[0], rows[1]);
+  }
+
   let presentationData = null;
   let aiAnalysisText = null;
 
@@ -144,6 +167,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           `Fechamento Comercial - ${monthNames[mes - 1]} ${ano}`;
       }
 
+      closingTargets = await loadClosingTargets(rpcData.meta?.curr);
       renderSlides(rpcData);
       if (urlParams.get('promotores') === '1') {
         try {
@@ -210,7 +234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const targetMonthIdx =
       (data.meta?.curr?.mes || new Date().getMonth() + 1) - 1;
     setupFilial(data.filiais, data.supervisores);
-        setupVendedores(data.top_vendedores);
+        setupVendedores(data.top_vendedores, closingTargets.sellerTargets);
   }
 
   function buildCard(
@@ -219,13 +243,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     prevValTrim,
     prevValAno,
     isCurrency,
-    { isPercentage = false, lowerIsBetter = false } = {},
+    { isPercentage = false, lowerIsBetter = false, target, formatter, targetPending = false } = {},
   ) {
-    let valFmt = isCurrency
-      ? formatCurrency(value)
-      : isPercentage
-        ? formatPercent(value)
-        : formatNumber(value);
+    const metricFormat = formatter || (isCurrency ? formatCurrency : isPercentage ? formatPercent : formatNumber);
+    const valFmt = metricFormat(value);
 
     const increaseColor = lowerIsBetter ? "text-red-400" : "text-emerald-400";
     const decreaseColor = lowerIsBetter ? "text-emerald-400" : "text-red-400";
@@ -286,6 +307,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="presentation-card" ${title === 'Devoluções' ? 'onclick="window.openRankingModal(\'dev\')" style="cursor:pointer"' : ""} ${title === 'Bonificações' ? 'onclick="window.openRankingModal(\'bon\')" style="cursor:pointer"' : ""} ${title === 'Perdas' ? 'onclick="window.openRankingModal(\'per\')" style="cursor:pointer"' : ""}>
                 <div class="metric-label">${title}</div>
                 <div class="metric-value">${valFmt}</div>
+                ${target !== undefined ? closingTargetLine(value, target, metricFormat, false, targetPending) : ""}
 
                 <div class="mt-4 grid grid-cols-2 gap-2 text-sm border-t border-white/10 pt-2">
                     <div class="flex flex-col">
@@ -302,6 +324,27 @@ document.addEventListener("DOMContentLoaded", async () => {
         `;
   }
 
+  function formatClosingTonnes(tonnes) {
+    if (tonnes === null || tonnes === undefined) return "—";
+    return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(tonnes)} t`;
+  }
+
+  function closingTargetLine(value, target, format, compact = false, pending = false) {
+    if (pending) return '<div class="mt-1 text-xs text-slate-400" role="status">Carregando meta…</div>';
+    const percent = closingAttainment(value, target);
+    const percentColor = percent === null ? "text-slate-400" : percent >= 100 ? "text-emerald-300" : "text-amber-300";
+    const shownTarget = target === null ? "—" : format(target);
+    return `<div class="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs ${compact ? 'whitespace-nowrap' : ''}">
+      <span class="text-slate-400">Meta: <span class="text-slate-200">${shownTarget}</span></span>
+      <span class="${percentColor} font-semibold">${percent === null ? "—" : formatPercent(percent)} atingido</span>
+    </div>`;
+  }
+
+  const emptyClosingGroup = {
+    fat_atual: 0, ton_atual: 0, pos_atual: 0,
+    dev_atual: 0, bonificacao_atual: 0, perdas_atual: 0,
+  };
+
   function renderGeral(geralData) {
     if (geralData) globalGeralData = geralData;
     if (window.currentPresentationData && window.currentPresentationData.chart_data) {
@@ -317,12 +360,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       containerMiddle.innerHTML = '';
       return;
     }
-    const d = globalGeralData.find((g) => g.group_name === currentGeralFilter) || globalGeralData[0];
+    const d = globalGeralData.find((g) => g.group_name === currentGeralFilter) || emptyClosingGroup;
+    const targets = closingTargets.company?.[currentGeralFilter];
 
     containerTop.innerHTML = `
-            ${buildCard("Faturamento Total", d.fat_atual, d.fat_trim, d.fat_ant, true)}
-            ${buildCard(currentGeralFilter === 'Geral' ? "Toneladas (Salty+Foods)" : `Toneladas ${currentGeralFilter}`, d.ton_atual, d.ton_trim, d.ton_ant, false)}
-            ${buildCard("Positivação Total", d.pos_atual, d.pos_trim, d.pos_ant, false)}
+            ${buildCard("Faturamento Total", d.fat_atual, d.fat_trim, d.fat_ant, true, { target: targets?.fat ?? null })}
+            ${buildCard(currentGeralFilter === 'Geral' ? "Toneladas (Salty + Foods)" : `Toneladas ${currentGeralFilter}`,
+              kilogramsToTonnes(d.ton_atual), kilogramsToTonnes(d.ton_trim), kilogramsToTonnes(d.ton_ant), false,
+              { target: targets?.ton ?? null, formatter: formatClosingTonnes })}
+            ${buildCard("Positivação Total", d.pos_atual, d.pos_trim, d.pos_ant, false, { target: targets?.pos ?? null })}
         `;
 
     containerMiddle.innerHTML = `
@@ -503,32 +549,78 @@ document.addEventListener("DOMContentLoaded", async () => {
       .map((f) => `<option value="${f}">${f}</option>`)
       .join("");
 
+    const goalCache = new Map();
+    const goalResolved = new Map();
+    const allSupervisors = supervisoresData || [];
+    const period = window.currentPresentationData?.meta?.curr;
+
+    function loadBranchTargets(filialName) {
+      if (!goalCache.has(filialName)) {
+        const supervisors = [...new Set(allSupervisors.filter(s => closingSupervisorBranch(s) === filialName)
+          .map(s => s.codsupervisor == null ? "" : String(s.codsupervisor).trim()).filter(Boolean))];
+        const request = (async () => {
+          try {
+            const { data, error } = await supabase.rpc("get_closing_presentation_targets", {
+              p_ano: Number(period?.ano), p_mes: Number(period?.mes), p_filial: filialName, p_supervisores: supervisors,
+            });
+            if (error) throw error;
+            return buildClosingBranchTargets(data);
+          } catch (error) {
+            console.warn("Metas da filial temporariamente indisponíveis:", error);
+            return buildClosingBranchTargets(null);
+          }
+        })();
+        goalCache.set(filialName, request);
+        request.then((targets) => {
+          goalResolved.set(filialName, targets);
+          if (currentFilialSelected === filialName) renderFilial(filialName);
+        });
+      }
+    }
+
     const renderFilial = (filialName) => {
       currentFilialSelected = filialName;
-      const fd =
-        globalFilialData.find((f) => f.dimension === filialName && f.group_name === currentFilialFilter) || globalFilialData[0];
+      const branchTargets = goalResolved.get(filialName);
+      loadBranchTargets(filialName);
+      const targets = branchTargets?.branch?.[currentFilialFilter];
+      const targetPending = !branchTargets;
+      const fd = globalFilialData.find((f) => f.dimension === filialName && f.group_name === currentFilialFilter) || emptyClosingGroup;
       containerCards.innerHTML = `
-                ${buildCard("Faturamento", fd.fat_atual, fd.fat_trim, fd.fat_ant, true)}
-                ${buildCard("Toneladas", fd.ton_atual, fd.ton_trim, fd.ton_ant, false)}
-                ${buildCard("Positivação", fd.pos_atual, fd.pos_trim, fd.pos_ant, false)}
+                ${buildCard("Faturamento", fd.fat_atual, fd.fat_trim, fd.fat_ant, true, { target: targets?.fat ?? null, targetPending })}
+                ${buildCard(currentFilialFilter === 'Geral' ? "Toneladas (Salty + Foods)" : `Toneladas ${currentFilialFilter}`,
+                  kilogramsToTonnes(fd.ton_atual), kilogramsToTonnes(fd.ton_trim), kilogramsToTonnes(fd.ton_ant), false,
+                  { target: targets?.ton ?? null, formatter: formatClosingTonnes, targetPending })}
+                ${buildCard("Positivação", fd.pos_atual, fd.pos_trim, fd.pos_ant, false, { target: targets?.pos ?? null, targetPending })}
             `;
 
-      // Supervisores
-      const sups = (supervisoresData || []).filter(
-        (s) => s.dimension.startsWith(filialName) && s.group_name === currentFilialFilter,
-      );
+      // Keep supervisors visible at zero when the selected group has no sale.
+      const branchSupervisors = allSupervisors.filter(s => closingSupervisorBranch(s) === filialName);
+      const key = (s) => closingEntityCode(s.codsupervisor) || s.dimension;
+      const rows = new Map();
+      for (const s of branchSupervisors) {
+        if (s.group_name === "Geral") rows.set(key(s), {...s, ...emptyClosingGroup, fat_ant: null, fat_trim: null});
+      }
+      for (const s of branchSupervisors) if (s.group_name === currentFilialFilter) rows.set(key(s), s);
+      const sups = [...rows.values()];
       tbodySup.innerHTML = sups
         .map(
-          (s) => `
+          (s) => {
+            const goals = branchTargets?.supervisors?.get(closingEntityCode(s.codsupervisor))?.[currentFilialFilter];
+            const volume = kilogramsToTonnes(s.ton_atual);
+            return `
                 <tr class="hover:bg-white/5 transition-colors">
-                    <td class="px-4 py-3 font-medium text-white">${s.dimension.split(" - ")[1] || s.dimension}</td>
-                    <td class="px-4 py-3">${formatCurrency(s.fat_atual)}</td>
+                    <td class="px-4 py-3 font-medium text-white">${s.dimension.split(" - ").slice(1).join(" - ") || s.dimension}</td>
+                    <td class="px-4 py-3"><span class="font-semibold">${formatCurrency(s.fat_atual)}</span>
+                      ${closingTargetLine(s.fat_atual, goals?.fat ?? null, formatCurrency, true, targetPending)}</td>
                     <td class="px-4 py-3">${renderVarBadge(s.fat_atual, s.fat_ant)}</td>
                     <td class="px-4 py-3">${renderVarBadge(s.fat_atual, s.fat_trim)}</td>
-                    <td class="px-4 py-3">${formatNumber(s.ton_atual)}</td>
-                    <td class="px-4 py-3">${formatNumber(s.pos_atual)}</td>
+                    <td class="px-4 py-3"><span class="font-semibold">${formatClosingTonnes(volume)}</span>
+                      ${closingTargetLine(volume, goals?.ton ?? null, formatClosingTonnes, true, targetPending)}</td>
+                    <td class="px-4 py-3"><span class="font-semibold">${formatNumber(s.pos_atual)}</span>
+                      ${closingTargetLine(s.pos_atual, goals?.pos ?? null, formatNumber, true, targetPending)}</td>
                 </tr>
-            `,
+            `;
+          },
         )
         .join("");
 
@@ -959,7 +1051,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       modal.classList.remove("flex");
     }, 300);
   }
-  function setupVendedores(vendedoresData) {
+  function setupVendedores(vendedoresData, sellerTargets) {
     if (!vendedoresData) return;
     vendedoresData = vendedoresData.filter(isVendorRankingEligible);
 
@@ -981,20 +1073,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
     const tbody = document.getElementById("presentation-vendedores-tbody");
 
-    // Populate select
+    const selectedSup = selectSup.value;
+    const activeTab = Array.from(tabs).find((btn) => btn.getAttribute("aria-pressed") === "true");
+    const order = document.getElementById("top-vendedores-order");
+    const orderControl = document.getElementById("top-vendedores-order-control");
+    const thMeta = document.getElementById("top-vendedores-th-meta");
+
     const sups = [
       ...new Set(vendedoresData.map((v) => v.supervisor_nome).filter(Boolean)),
     ].sort();
-    selectSup.innerHTML =
-      '<option value="ALL">Todos</option>' +
-      sups.map((s) => `<option value="${s}">${s}</option>`).join("");
+    selectSup.replaceChildren(new Option("Todos", "ALL"), ...sups.map((s) => new Option(s, s)));
 
-    let currentTab = "fat_geral";
-    let currentSup = "ALL";
-
+    let currentTab = activeTab?.getAttribute("data-tab") || "fat_geral";
+    let currentSup = sups.includes(selectedSup) ? selectedSup : "ALL";
+    selectSup.value = currentSup;
     const thAtual = document.getElementById("th-atual");
     const thAnt = document.getElementById("th-ant");
     const thTrim = document.getElementById("th-trim");
+
+    const escapeRankingText = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch],
+    );
 
     const renderTable = () => {
       if (currentTab.startsWith("fat_")) {
@@ -1011,28 +1110,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (thTrim) thTrim.textContent = "Pos. Trim Ant.";
       }
 
-      let filtered = vendedoresData;
-      if (currentSup !== "ALL")
-        filtered = filtered.filter((v) => v.supervisor_nome === currentSup);
-
-      // Sort based on tab
-      let sortKey = "fat_atual";
-      if (currentTab === "fat_salty") sortKey = "fat_atual_salty";
-      if (currentTab === "fat_foods") sortKey = "fat_atual_foods";
-      if (currentTab === "ton_salty") sortKey = "ton_atual_salty";
-      if (currentTab === "ton_foods") sortKey = "ton_atual_foods";
-      if (currentTab === "pos_salty") sortKey = "pos_atual_salty";
-      if (currentTab === "pos_foods") sortKey = "pos_atual_foods";
-
-      filtered.sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0));
-      const top10 = filtered.slice(0, 10);
-
-      // Determine if formatting currency or number
       const isCurr = currentTab.startsWith("fat_");
+      const rankingMode = isCurr ? order.value : "actual";
+      orderControl.classList.toggle("hidden", !isCurr);
+      thMeta.classList.toggle("hidden", !isCurr);
+      const top10 = rankClosingVendors(vendedoresData, currentTab, currentSup, rankingMode, sellerTargets);
 
       tbody.innerHTML = top10
-        .map((v, idx) => {
-          const valAtual = v[sortKey] || 0;
+        .map(({ row: v, key: sortKey, actual: valAtual, pct }, idx) => {
           let keyAntYear = sortKey.replace("_atual", "_ant");
           let keyAntTrim = sortKey.replace("_atual", "_trim");
           if (sortKey === "fat_atual") {
@@ -1054,10 +1139,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                     <tr class="hover:bg-white/5 transition-colors">
                         <td class="px-4 py-3 text-center">${medal}</td>
                         <td class="px-4 py-3 font-medium text-white">
-                            <div class="truncate max-w-[150px]" title="${v.vendedor}">${v.vendedor}</div>
-                            <div class="text-[10px] text-slate-500">${v.supervisor_nome || "N/A"}</div>
+                            <div class="truncate max-w-[150px]" title="${escapeRankingText(v.vendedor)}">${escapeRankingText(v.vendedor)}</div>
+                            <div class="text-[10px] text-slate-500">${escapeRankingText(v.supervisor_nome || "N/A")}</div>
                         </td>
                         <td class="px-4 py-3 font-semibold text-fuchsia-400">${fmt(valAtual)}</td>
+                        ${isCurr ? `<td class="px-4 py-3 text-slate-300 whitespace-nowrap">${pct === null ? '<span title="Sem meta de faturamento no recorte">—</span>' : pct.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + "%"}</td>` : ""}
                         <td class="px-4 py-3 text-slate-400">${fmt(valYear)}</td>
                         <td class="px-4 py-3 text-slate-400">${fmt(valTrim)}</td>
                         <td class="px-4 py-3">${renderVarBadge(valAtual, valYear)}</td>
@@ -1068,7 +1154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         .join("");
 
       if (top10.length === 0)
-        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-4 text-center text-slate-500">Nenhum vendedor encontrado.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${isCurr ? 8 : 7}" class="px-4 py-4 text-center text-slate-500">${rankingMode === "target" ? "Nenhum vendedor com meta no recorte." : "Nenhum vendedor encontrado."}</td></tr>`;
     };
 
     const profileIcon = document.getElementById("top-vendedores-profile-icon");
@@ -1094,18 +1180,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
-    selectSup.addEventListener("change", (e) => {
+    selectSup.onchange = (e) => {
       currentSup = e.target.value;
       updateProfileIcon(currentSup);
       renderTable();
-    });
+    };
+    order.onchange = renderTable;
 
     // Initialize with default
     updateProfileIcon(currentSup);
 
     tabs.forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-tab") === currentTab ? "true" : "false");
+      btn.onclick = () => {
         tabs.forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
           b.classList.remove(
             "bg-[#fc0100]/20",
             "text-[#fc0100]",
@@ -1121,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         btn.classList.remove("bg-white/5", "text-slate-400");
         currentTab = btn.getAttribute("data-tab");
         renderTable();
-      });
+      };
     });
 
     renderTable();
@@ -1252,7 +1341,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const selectFilial = document.getElementById("lp-slide-filial");
     const selectSupervisor = document.getElementById("lp-slide-supervisor");
-    const selectCoordenador = document.getElementById("lp-slide-coordenador");
+    const selectCocoordenador = document.getElementById("lp-slide-cocoordenador");
     const selectVendedor = document.getElementById("lp-slide-vendedor");
     const selectRede = document.getElementById("lp-slide-rede");
     const selectCidade = document.getElementById("lp-slide-cidade");
@@ -1266,7 +1355,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!selectFilial || !loadingDiv) return;
 
     lpSlidePeriod = { ano: currentAno, mes: currentMes };
-    const lpSelects = [[selectFilial,'filiais','Filial'],[selectSupervisor,'supervisores','Supervisor'],[selectCoordenador,'coordenadores','Coordenador'],[selectVendedor,'vendedores','Vendedor'],[selectRede,'redes','Rede'],[selectCidade,'cidades','Cidade'],[selectPesquisador,'pesquisadores','Pesquisador']];
+    const lpSelects = [[selectFilial,'filiais','Filial'],[selectSupervisor,'supervisores','Supervisor'],[selectCocoordenador,'cocoordenadores','Co-coordenador'],[selectVendedor,'vendedores','Vendedor'],[selectRede,'redes','Rede'],[selectCidade,'cidades','Cidade'],[selectPesquisador,'pesquisadores','Pesquisador']];
     const periodKey = () => `${lpSlidePeriod.ano}-${lpSlidePeriod.mes}`;
     function applyLpCascade(changed) {
       const before = Object.fromEntries(lpSelects.map(([el,key]) => [key,el.value]));
@@ -1296,7 +1385,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const rpcFilters = {
         p_filial: getSelectValue(selectFilial),
         p_supervisor: getSelectValue(selectSupervisor),
-        p_coordenador: getSelectValue(selectCoordenador),
+        p_cocoordenador: getSelectValue(selectCocoordenador),
         p_vendedor: getSelectValue(selectVendedor),
         p_rede: getSelectValue(selectRede),
         p_cidade: getSelectValue(selectCidade),
@@ -1307,7 +1396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
 
       try {
-        const { data, error } = await supabase.rpc("get_loja_perfeita_closing_data", rpcFilters);
+        const { data, error } = await supabase.rpc("get_loja_perfeita_closing_data_v2", rpcFilters);
 
         if (request !== lpSlideRequest) return;
         if (error) {
@@ -1345,10 +1434,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       const elAuditorias = document.getElementById("lp-slide-kpi-auditorias");
       const elPerfeitas = document.getElementById("lp-slide-kpi-perfeitas");
 
-      if (elNota) elNota.textContent = kpis && kpis.avg_score != null ? kpis.avg_score.toFixed(1) : "0.0";
-      if (elAuditorias) elAuditorias.textContent = kpis && kpis.total_audits != null ? kpis.total_audits.toLocaleString("pt-BR") : "0";
-      const pct = (kpis && kpis.total_audits > 0) ? ((Number(kpis.perfect_stores) || 0) / Number(kpis.total_audits)) * 100 : 0;
-      if (elPerfeitas) elPerfeitas.textContent = pct.toFixed(1) + "%";
+      const elAuditoriasMeta = document.getElementById("lp-slide-kpi-auditorias-meta");
+      const elPerfeitasMeta = document.getElementById("lp-slide-kpi-perfeitas-meta");
+      const elPerfeitasCount = document.getElementById("lp-slide-kpi-perfeitas-count");
+      const fmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+      const percentage = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const auditCount = Number(kpis?.total_audits) || 0;
+      const perfectCount = Number(kpis?.perfect_stores) || 0;
+      const attainment = (value, target) => {
+        if (target == null || !Number.isFinite(Number(target))) return 'Meta: — · Atingido: —';
+        const meta = Number(target);
+        return `Meta: ${fmt.format(meta)} · Atingido: ${meta > 0 ? percentage.format(value * 100 / meta) + '%' : '—'}`;
+      };
+
+      if (elNota) elNota.textContent = kpis?.avg_score != null ? Number(kpis.avg_score).toFixed(1) : "0.0";
+      if (elAuditorias) elAuditorias.textContent = fmt.format(auditCount);
+      if (elPerfeitas) elPerfeitas.textContent = percentage.format(auditCount > 0 ? perfectCount * 100 / auditCount : 0) + '%';
+      if (elAuditoriasMeta) elAuditoriasMeta.textContent = attainment(auditCount, kpis?.audits_target);
+      if (elPerfeitasMeta) elPerfeitasMeta.textContent = attainment(perfectCount, kpis?.perfect_target);
+      if (elPerfeitasCount) elPerfeitasCount.textContent = `${fmt.format(perfectCount)} ${perfectCount === 1 ? 'cliente' : 'clientes'} com nota ≥ 80`;
     }
 
     // 4. Chart Render
@@ -1526,7 +1630,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       selectFilial.addEventListener("change", handleFilterChange);
       selectSupervisor.addEventListener("change", handleFilterChange);
-      selectCoordenador.addEventListener("change", handleFilterChange);
+      selectCocoordenador.addEventListener("change", handleFilterChange);
       selectVendedor.addEventListener("change", handleFilterChange);
       selectRede.addEventListener("change", handleFilterChange);
       selectCidade.addEventListener("change", handleFilterChange);
@@ -1544,7 +1648,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         btnReset.addEventListener("click", () => {
           selectFilial.value = "";
           selectSupervisor.value = "";
-          selectCoordenador.value = "";
+          selectCocoordenador.value = "";
           selectVendedor.value = "";
           selectRede.value = "";
           selectCidade.value = "";

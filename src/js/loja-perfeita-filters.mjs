@@ -1,4 +1,4 @@
-export const filterKeys = ['filiais','supervisores','coordenadores','vendedores','redes','cidades','pesquisadores'];
+export const filterKeys = ['filiais','supervisores','cocoordenadores','vendedores','redes','cidades','pesquisadores'];
 const noNetwork = value => value == null || ['', '--', 'N/A', 'N/D'].includes(String(value).trim());
 function matches(row,key,value) {
   if (!value) return true;
