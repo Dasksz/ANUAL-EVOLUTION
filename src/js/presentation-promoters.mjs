@@ -307,9 +307,12 @@ function addSalesSlides(anchor, data) {
             scope.filters.replaceChildren();
             for (const [field, label, all, choices] of filters) {
                 if (scope.top && field === 'metric') continue;
-                const wrap = element('label', 'promoters-filter');
-                wrap.append(element('span', '', label));
+                const wrap = element('div', 'promoters-filter');
+                const captionLabel = element('label', '', label);
                 const select = element('select', '');
+                select.id = 'promoters-' + index + '-' + field;
+                captionLabel.htmlFor = select.id;
+                wrap.append(captionLabel);
                 for (const [value, caption] of all ? [['', all], ...choices] : choices) {
                     const option = element('option', '', caption);
                     option.value = value;
