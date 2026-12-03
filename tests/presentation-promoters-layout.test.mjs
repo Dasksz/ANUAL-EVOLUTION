@@ -35,11 +35,15 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         const closing = readPromoterClosing({Sheets: sheets}, {utils: {sheet_to_json: sheet => sheet}}, 2026, 11);
         const slides = [];
         addPromoterSlides({before: slide => slides.push(slide)}, closing);
-        assert.equal(slides.length, 4);
+        assert.equal(slides.length, 3);
+        assert.deepEqual(slides.map(slide => slide.querySelectorAll('h2')[0].text()), [
+            'Vendas dos promotores por filial', 'Vendas por promotor',
+            'Top 10 promotores por atingimento de faturamento',
+        ]);
         assert.ok(slides.every(slide => slide.querySelectorAll('h2')[0].className === 'section-title'));
         assert.equal(slides[0].querySelectorAll('select').length, 5);
-        assert.equal(slides[3].querySelectorAll('select').length, 4);
-        for (const [index, slide] of slides.slice(0, 3).entries()) {
+        assert.equal(slides[2].querySelectorAll('select').length, 4);
+        for (const [index, slide] of slides.slice(0, 2).entries()) {
             const filters = slide.children.find(node => node.className?.startsWith('promoters-filters'));
             const chart = slide.querySelectorAll('section').find(node => node.className.includes('promoters-chart'));
             assert.equal(filters.querySelectorAll('select').length, 4);
@@ -49,23 +53,40 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         assert.deepEqual(slides[0].querySelectorAll('thead')[0].querySelectorAll('th').map(th => th.text()),
             ['Filial', 'Faturamento', 'Positivação', 'Volume', 'Bonificação']);
         assert.match(slides[0].querySelectorAll('tbody')[0].text(), /Saldo:.*Meta volume:/);
-        const ranking = () => slides[3].querySelectorAll('tbody')[0].querySelectorAll('tr');
+        const sections = () => slides[0].querySelectorAll('section');
+        const headings = () => sections().map(section => section.querySelectorAll('h3')[0].text());
+        assert.deepEqual(headings(), [
+            'Faturamento por filial', 'Faturamento por co-coordenador',
+            'Detalhamento por filial', 'Detalhamento por co-coordenador',
+        ]);
+        assert.equal(sections()[1].querySelectorAll('select').length, 0);
+        assert.match(sections()[3].text(), /Equipe A.*Equipe B/);
+        assert.doesNotMatch(sections()[3].text(), /Filial 05/);
+        const ranking = () => slides[2].querySelectorAll('tbody')[0].querySelectorAll('tr');
         assert.equal(ranking().length, 2);
         assert.match(ranking()[0].text(), /Ana.*120%/);
         assert.match(ranking()[1].text(), /Bruno.*100%/);
-        assert.equal(slides[3].querySelectorAll('table').length, 1);
+        assert.equal(slides[2].querySelectorAll('table').length, 1);
         const filter = (index, value) => {
             const select = slides[0].querySelectorAll('select')[index];
             select.value = value;
             select.events.change();
         };
         filter(0, 'Foods');
-        assert.equal(slides[3].querySelectorAll('select')[0].value, 'Foods');
+        assert.equal(slides[2].querySelectorAll('select')[0].value, 'Foods');
         assert.equal(ranking().length, 1);
         assert.match(ranking()[0].text(), /Bruno.*50%/);
         filter(4, 'positive');
         assert.equal(slides[1].querySelectorAll('select')[4].value, 'positive');
-        assert.match(slides[0].querySelectorAll('h3').map(title => title.text()).join(' '), /Positivação · maiores realizados/);
+        assert.deepEqual(headings().slice(0, 2), ['Positivação por filial', 'Positivação por co-coordenador']);
+        filter(0, 'Geral PepsiCo');
+        filter(1, '05');
+        assert.match(sections()[3].text(), /Equipe A/);
+        assert.doesNotMatch(sections()[3].text(), /Equipe B/);
+        filter(2, 'Equipe A');
+        filter(3, '1');
+        assert.match(sections()[3].text(), /120%/);
+        assert.match(sections()[2].text(), /120%/);
     } finally {
         delete globalThis.document;
     }

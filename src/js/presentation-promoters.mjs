@@ -264,11 +264,13 @@ function addSalesSlides(anchor, data) {
     const branchGroup = row => [row.branch, branchName(row)];
     const teamGroup = row => [row.co, row.coName];
     const promoterGroup = row => [row.promoter, row.promoterName];
+    const branchLevel = {source: 'branches', group: branchGroup, label: 'Filial'};
+    const teamLevel = {source: 'teams', group: teamGroup, label: 'Co-coordenador'};
+    const promoterLevel = {source: 'promoters', group: promoterGroup, label: 'Promotor'};
     const scopes = [
-        {title: 'Vendas dos promotores por filial', group: branchGroup, label: 'Filial'},
-        {title: 'Vendas por co-coordenador', group: teamGroup, label: 'Co-coordenador'},
-        {title: 'Vendas por promotor', group: promoterGroup, label: 'Promotor'},
-        {title: 'Top 10 promotores por atingimento de faturamento', group: promoterGroup, label: 'Promotor', top: true},
+        {title: 'Vendas dos promotores por filial', levels: [branchLevel, teamLevel]},
+        {title: 'Vendas por promotor', levels: [promoterLevel]},
+        {title: 'Top 10 promotores por atingimento de faturamento', levels: [promoterLevel], top: true},
     ];
     for (const [index, scope] of scopes.entries()) {
         const slide = element('section', 'swiper-slide promoters-sales-slide');
@@ -294,7 +296,7 @@ function addSalesSlides(anchor, data) {
             row.segment === state.segment && (!state.branch || row.branch === state.branch));
         const scopedTeams = state.promoter ? selected : teams.filter(row => row.segment === state.segment &&
             (!state.branch || row.branch === state.branch) && (!state.co || row.co === state.co));
-        const sources = [scopedBranches, scopedTeams, selected, selected];
+        const sources = {branches: scopedBranches, teams: scopedTeams, promoters: selected};
         const options = (rows, identify) => [...new Map(rows.map(identify))].sort((a, b) => compare(a[1], b[1]));
         const filters = [
             ['segment', 'Segmento', '', segments.map(value => [value, value])],
@@ -340,9 +342,9 @@ function addSalesSlides(anchor, data) {
             host.replaceChildren();
             const metric = scope.top ? 'revenue' : state.metric;
             const goal = metric + 'Goal';
-            const rows = groupSales(sources[index], scope.group);
+            const primarySource = sources[scope.levels[0].source];
             if (scope.top) {
-                const ranked = rows.filter(row => row.revenueGoal > 0)
+                const ranked = groupSales(primarySource, promoterGroup).filter(row => row.revenueGoal > 0)
                     .sort((a, b) => b.revenue / b.revenueGoal - a.revenue / a.revenueGoal ||
                         b.revenue - a.revenue || compare(a.label, b.label)).slice(0, 10);
                 renderSalesTable(host, 'Classificação por faturamento',
@@ -353,7 +355,7 @@ function addSalesSlides(anchor, data) {
                     'Meta maior que zero · marca na barra: 100%', true);
                 continue;
             }
-            const total = groupSales(sources[index], () => ['', ''])[0];
+            const total = groupSales(primarySource, () => ['', ''])[0];
             if (total) {
                 const cards = element('div', 'promoters-kpis');
                 for (const [label, value, meta, attainment] of [
@@ -375,14 +377,23 @@ function addSalesSlides(anchor, data) {
                 }
                 host.append(cards);
             }
-            rows.sort((a, b) => b[metric] - a[metric] || b[goal] - a[goal] || compare(a.label, b.label));
-            renderSalesBars(host, rows.slice(0, 6), metric, metricControl);
-            renderSalesTable(host, 'Detalhamento por ' + scope.label.toLowerCase(),
-                [scope.label, 'Faturamento', 'Positivação', 'Volume', 'Bonificação'],
-                rows.map(row => [row.label,
-                    salesTableMetric(row.revenue, row.revenueGoal, money),
-                    salesTableMetric(row.positive, row.positiveGoal, integer),
-                    salesVolume(row.weight, row.volumeGoal), money.format(row.bonus)]));
+            const views = scope.levels.map(level => ({
+                label: level.label,
+                rows: groupSales(sources[level.source], level.group)
+                    .sort((a, b) => b[metric] - a[metric] || b[goal] - a[goal] || compare(a.label, b.label)),
+            }));
+            for (const [viewIndex, {label, rows}] of views.entries()) {
+                renderSalesBars(host, rows.slice(0, 6), metric, label,
+                    viewIndex === 0 ? metricControl : null);
+            }
+            for (const {label, rows} of views) {
+                renderSalesTable(host, 'Detalhamento por ' + label.toLowerCase(),
+                    [label, 'Faturamento', 'Positivação', 'Volume', 'Bonificação'],
+                    rows.map(row => [row.label,
+                        salesTableMetric(row.revenue, row.revenueGoal, money),
+                        salesTableMetric(row.positive, row.positiveGoal, integer),
+                        salesVolume(row.weight, row.volumeGoal), money.format(row.bonus)]));
+            }
         }
     }
     render();
@@ -476,16 +487,16 @@ function rankingProgress(row, ranked) {
     return cell;
 }
 
-function renderSalesBars(host, rows, metric, metricControl) {
+function renderSalesBars(host, rows, metric, label, metricControl) {
     const goal = metric + 'Goal';
     const format = metric === 'revenue' ? money : integer;
     const max = Math.max(1, ...rows.flatMap(row => [row[metric], row[goal]]));
     const chart = element('section', 'presentation-card promoters-chart');
     const heading = element('div', 'promoters-chart-heading');
-    heading.append(element('h3', '', (metric === 'revenue' ? 'Faturamento' : 'Positivação') + ' · maiores realizados'));
+    heading.append(element('h3', '', (metric === 'revenue' ? 'Faturamento' : 'Positivação') + ' por ' + label.toLowerCase()));
     const legend = element('div', 'promoters-chart-legend');
     legend.append(element('span', 'promoters-legend-key', 'Realizado'), element('span', 'promoters-legend-key promoters-legend-goal', 'Meta'));
-    heading.append(metricControl);
+    if (metricControl) heading.append(metricControl);
     if (rows.length) heading.append(legend);
     if (!rows.length) {
         chart.append(heading, element('p', 'promoters-chart-empty', 'Sem dados para o gráfico neste recorte.'));
