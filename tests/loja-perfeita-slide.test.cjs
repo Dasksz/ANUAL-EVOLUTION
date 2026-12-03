@@ -59,9 +59,9 @@ test('co-coordinator sends the new scope and cards preserve yield while displayi
  assert.match(t.els['lp-slide-vendedor'].innerHTML,/GIULIANO/);
  assert.doesNotMatch(t.els['lp-slide-vendedor'].innerHTML,/DEVISON/);
  assert.equal(t.els['lp-slide-kpi-auditorias-meta'].textContent,'Meta: 4 · Atingido: 50,0%');
- assert.equal(t.els['lp-slide-kpi-perfeitas'].textContent,'50,0%');
+ assert.equal(t.els['lp-slide-kpi-perfeitas'].textContent,'1');
  assert.equal(t.els['lp-slide-kpi-perfeitas-meta'].textContent,'Meta: 2 · Atingido: 50,0%');
- assert.equal(t.els['lp-slide-kpi-perfeitas-count'].textContent,'1 cliente com nota ≥ 80');
+ assert.equal(t.els['lp-slide-kpi-perfeitas-count'].textContent,'50,0% dos auditados com nota ≥ 80');
 });
 test('missing and zero targets do not fabricate an attainment percentage',async()=>{
  const t=setup();await t.context.window.initLojaPerfeitaSlide(2026,11);t.delay();
@@ -70,4 +70,14 @@ test('missing and zero targets do not fabricate an attainment percentage',async(
  t.pending[0]({data});await ready;
  assert.equal(t.els['lp-slide-kpi-auditorias-meta'].textContent,'Meta: — · Atingido: —');
  assert.equal(t.els['lp-slide-kpi-perfeitas-meta'].textContent,'Meta: 0 · Atingido: —');
+});
+
+test('shows the actual Loja Perfeita count separately from audited share and target attainment',async()=>{
+ const t=setup();await t.context.window.initLojaPerfeitaSlide(2026,11);t.delay();
+ const ready=t.els['lp-slide-filial'].events.change();
+ const data=t.payload();Object.assign(data.kpis,{total_audits:16,perfect_stores:4,perfect_target:10});
+ t.pending[0]({data});await ready;
+ assert.equal(t.els['lp-slide-kpi-perfeitas'].textContent,'4');
+ assert.equal(t.els['lp-slide-kpi-perfeitas-count'].textContent,'25,0% dos auditados com nota ≥ 80');
+ assert.equal(t.els['lp-slide-kpi-perfeitas-meta'].textContent,'Meta: 10 · Atingido: 40,0%');
 });

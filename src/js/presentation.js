@@ -1449,10 +1449,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (elNota) elNota.textContent = kpis?.avg_score != null ? Number(kpis.avg_score).toFixed(1) : "0.0";
       if (elAuditorias) elAuditorias.textContent = fmt.format(auditCount);
-      if (elPerfeitas) elPerfeitas.textContent = percentage.format(auditCount > 0 ? perfectCount * 100 / auditCount : 0) + '%';
+      if (elPerfeitas) elPerfeitas.textContent = fmt.format(perfectCount);
       if (elAuditoriasMeta) elAuditoriasMeta.textContent = attainment(auditCount, kpis?.audits_target);
       if (elPerfeitasMeta) elPerfeitasMeta.textContent = attainment(perfectCount, kpis?.perfect_target);
-      if (elPerfeitasCount) elPerfeitasCount.textContent = `${fmt.format(perfectCount)} ${perfectCount === 1 ? 'cliente' : 'clientes'} com nota ≥ 80`;
+      if (elPerfeitasCount) elPerfeitasCount.textContent = `${auditCount > 0 ? percentage.format(perfectCount * 100 / auditCount) + '%' : '—'} dos auditados com nota ≥ 80`;
     }
 
     // 4. Chart Render
