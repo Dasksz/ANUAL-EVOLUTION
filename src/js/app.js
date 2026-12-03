@@ -798,7 +798,6 @@ function getActiveExportView() {
 
     });
     const navComparativoBtn = document.getElementById('nav-comparativo-btn');
-    const optimizeDbBtnNav = document.getElementById('optimize-db-btn-nav');
     const profileMenuBtn = document.getElementById('profile-menu-btn');
     const profileDropdown = document.getElementById('profile-dropdown');
     const profileDropdownName = document.getElementById('profile-dropdown-name');
@@ -1223,7 +1222,6 @@ function getActiveExportView() {
     const clientsFileInput = document.getElementById('clients-file-input');
     const productsFileInput = document.getElementById('products-file-input');
     const generateBtn = document.getElementById('generate-btn');
-    const optimizeDbBtn = document.getElementById('optimize-db-btn');
     const statusContainer = document.getElementById('status-container');
     const statusText = document.getElementById('status-text');
     const progressBar = document.getElementById('progress-bar');
@@ -2431,21 +2429,6 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         });
     }
 
-    if (optimizeDbBtnNav) {
-        optimizeDbBtnNav.addEventListener('click', async () => {
-            if (window.userRole !== 'adm') return;
-            if (!confirm('Recriar índices do banco de dados?')) return;
-            
-            try {
-                const { data, error } = await supabase.rpc('optimize_database');
-                if (error) throw error;
-                window.showToast('success', data || 'Otimização concluída!');
-            } catch(e) { 
-                window.showToast('error', 'Erro: ' + e.message);
-            }
-        });
-    }
-
     closeUploaderBtn.addEventListener('click', () => {
         uploaderModal.classList.add('hidden');
     });
@@ -2455,13 +2438,9 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         if (window.userRole === 'adm') {
             if(navUploaderBtn) navUploaderBtn.classList.remove('hidden');
             if(navUploaderBtn) navUploaderBtn.classList.add('flex');
-            if(optimizeDbBtnNav) optimizeDbBtnNav.classList.remove('hidden');
-            if(optimizeDbBtnNav) optimizeDbBtnNav.classList.add('flex');
         } else {
             if(navUploaderBtn) navUploaderBtn.classList.add('hidden');
             if(navUploaderBtn) navUploaderBtn.classList.remove('flex');
-            if(optimizeDbBtnNav) optimizeDbBtnNav.classList.add('hidden');
-            if(optimizeDbBtnNav) optimizeDbBtnNav.classList.remove('flex');
         }
     }
 
@@ -2595,35 +2574,6 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
     }
     if (metaEstrelasMes) metaEstrelasMes.addEventListener('change', (e) => { files.metaEstrelasMes = e.target.value; });
     if (metaEstrelasAno) metaEstrelasAno.addEventListener('change', (e) => { files.metaEstrelasAno = e.target.value; });
-
-    if(optimizeDbBtn) optimizeDbBtn.addEventListener('click', async () => {
-        if (window.userRole !== 'adm') {
-            window.showToast('error', 'Apenas administradores podem executar esta ação.');
-            return;
-        }
-        if (!confirm('Recriar índices do banco de dados?')) return;
-
-        optimizeDbBtn.disabled = true;
-        optimizeDbBtn.textContent = 'Otimizando...';
-        statusContainer.classList.remove('hidden');
-        statusText.textContent = 'Otimizando...';
-        progressBar.style.width = '50%';
-
-        try {
-            const { data, error } = await supabase.rpc('optimize_database');
-            if (error) throw error;
-            statusText.textContent = data || 'Concluído!';
-            progressBar.style.width = '100%';
-            window.showToast('success', data);
-        } catch (e) {
-            statusText.textContent = 'Erro: ' + e.message;
-            window.showToast('error', 'Erro: ' + e.message);
-        } finally {
-            optimizeDbBtn.disabled = false;
-            optimizeDbBtn.textContent = 'Otimizar Banco de Dados (Reduzir Espaço)';
-            setTimeout(() => { statusContainer.classList.add('hidden'); }, 5000);
-        }
-    });
 
     // --- Config City Branches Logic ---
     async function fetchCityBranchMap() {
