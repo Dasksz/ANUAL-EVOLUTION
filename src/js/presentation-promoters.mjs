@@ -110,6 +110,8 @@ function element(tag, classes, content) {
 }
 
 export function addPromoterSlides(anchor, data) {
+    if (data.kind === 'sales') return addSalesSlides(anchor, data);
+
     const makeSlide = (title, note) => {
         const slide = element('section', 'swiper-slide flex flex-col px-4 sm:px-10 py-8');
         slide.append(element('p', 'text-fuchsia-300 text-xs font-bold uppercase tracking-widest', 'Promotores · ' + data.period));
@@ -146,8 +148,6 @@ export function addPromoterSlides(anchor, data) {
         wrapper.append(t);
         host.append(wrapper);
     };
-
-    if (data.kind === 'sales') return addSalesSlides(data, makeSlide, table);
 
     const t = data.totals;
     const overview = makeSlide('Execução do mês', 'Cobertura da carteira e entrega frente às metas de execução.');
@@ -254,7 +254,7 @@ function groupSales(rows, identify) {
     return [...groups.values()];
 }
 
-function addSalesSlides(data, makeSlide, table) {
+function addSalesSlides(anchor, data) {
     const [branches, teams, promoters] = data.rows;
     const segments = [...new Set(promoters.map(row => row.segment))];
     const state = {segment: segments.find(value => key(value) === 'geral pepsico') || segments[0],
@@ -270,13 +270,19 @@ function addSalesSlides(data, makeSlide, table) {
         {title: 'Vendas por promotor', group: promoterGroup, label: 'Promotor'},
         {title: 'Top 10 promotores por atingimento de faturamento', group: promoterGroup, label: 'Promotor', top: true},
     ];
-    for (const scope of scopes) {
-        const slide = makeSlide(scope.title, scope.top
-            ? 'Ranking pelo percentual da meta de faturamento. Participam os promotores com meta maior que zero.'
-            : 'Metas e resultados da carteira vinculada aos promotores. Bonificações são exibidas separadamente.');
-        scope.filters = element('div', 'grid grid-cols-2 md:grid-cols-5 gap-3 mb-4 swiper-no-swiping');
-        scope.content = element('div', 'swiper-no-swiping');
-        slide.append(scope.filters, scope.content);
+    for (const [index, scope] of scopes.entries()) {
+        const slide = element('section', 'swiper-slide promoters-sales-slide');
+        const title = element('h2', 'section-title', scope.title);
+        title.id = 'promoters-sales-title-' + index;
+        slide.setAttribute('aria-labelledby', title.id);
+        const header = element('header', 'promoters-slide-heading');
+        header.append(title, element('span', 'promoters-period', 'Promotores · ' + data.period));
+        scope.filters = element('div', 'promoters-filters swiper-no-swiping');
+        scope.filters.setAttribute('role', 'group');
+        scope.filters.setAttribute('aria-label', 'Filtros de promotores');
+        scope.content = element('div', 'promoters-body');
+        slide.append(header, scope.filters, scope.content);
+        anchor.before(slide);
     }
 
     function render() {
@@ -301,9 +307,9 @@ function addSalesSlides(data, makeSlide, table) {
             scope.filters.replaceChildren();
             for (const [field, label, all, choices] of filters) {
                 if (scope.top && field === 'metric') continue;
-                const wrap = element('label', 'text-xs text-slate-300');
-                wrap.append(element('span', 'block mb-1', label));
-                const select = element('select', 'w-full rounded-lg bg-slate-900 text-white border border-white/20 p-2');
+                const wrap = element('label', 'promoters-filter');
+                wrap.append(element('span', '', label));
+                const select = element('select', '');
                 for (const [value, caption] of all ? [['', all], ...choices] : choices) {
                     const option = element('option', '', caption);
                     option.value = value;
@@ -330,74 +336,157 @@ function addSalesSlides(data, makeSlide, table) {
                 const ranked = rows.filter(row => row.revenueGoal > 0)
                     .sort((a, b) => b.revenue / b.revenueGoal - a.revenue / a.revenueGoal ||
                         b.revenue - a.revenue || compare(a.label, b.label)).slice(0, 10);
-                renderSalesBars(host, ranked, metric, true);
-                table(host, ['Posição', 'Promotor', 'Meta faturamento', 'Realizado', '% da meta', 'Saldo para meta'],
-                    ranked.map((row, position) => [position + 1, row.label, money.format(row.revenueGoal), money.format(row.revenue),
-                        rate(row.revenue, row.revenueGoal), money.format(row.revenueGoal - row.revenue)]));
+                renderSalesTable(host, 'Classificação por faturamento',
+                    ['Pos.', 'Promotor', '% da meta', 'Realizado', 'Meta', 'Saldo para meta'],
+                    ranked.map((row, position) => [element('span', 'promoters-position', String(position + 1)), row.label,
+                        rankingProgress(row, ranked), money.format(row.revenue),
+                        money.format(row.revenueGoal), money.format(row.revenueGoal - row.revenue)]),
+                    'Meta maior que zero · marca na barra: 100%', true);
                 continue;
             }
             const total = groupSales(sources[index], () => ['', ''])[0];
             if (total) {
-                const cards = element('div', 'grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4');
-                for (const [label, value, detail] of [
-                    ['Faturamento realizado', money.format(total.revenue),
-                        total.revenueGoal > 0 ? 'Meta ' + money.format(total.revenueGoal) + ' · ' + rate(total.revenue, total.revenueGoal) : 'Sem meta de faturamento'],
-                    ['PDVs positivados', integer.format(total.positive),
-                        total.positiveGoal > 0 ? 'Meta ' + integer.format(total.positiveGoal) + ' · ' + rate(total.positive, total.positiveGoal) : 'Sem meta de positivação'],
-                    ['Peso vendido', integer.format(total.weight) + ' kg', total.volumeGoal > 0 ? 'Meta volume ' + integer.format(total.volumeGoal) : ''],
-                    ['Bonificação', money.format(total.bonus), 'Valor registrado em bonificações'],
+                const cards = element('div', 'promoters-kpis');
+                for (const [label, value, meta, attainment] of [
+                    ['Faturamento', money.format(total.revenue),
+                        total.revenueGoal > 0 ? 'Meta: ' + money.format(total.revenueGoal) : 'Sem meta',
+                        total.revenueGoal > 0 ? rate(total.revenue, total.revenueGoal) : ''],
+                    ['Positivação', integer.format(total.positive),
+                        total.positiveGoal > 0 ? 'Meta: ' + integer.format(total.positiveGoal) : 'Sem meta',
+                        total.positiveGoal > 0 ? rate(total.positive, total.positiveGoal) : ''],
+                    ['Peso vendido', integer.format(total.weight) + ' kg', total.volumeGoal > 0 ? 'Meta volume: ' + integer.format(total.volumeGoal) : ''],
+                    ['Bonificação', money.format(total.bonus), 'Valor registrado separadamente'],
                 ]) {
-                    const card = element('div', 'rounded-xl border border-white/10 bg-white/5 p-4');
-                    card.append(element('p', 'text-xs font-bold text-slate-300', label),
-                        element('strong', 'block text-xl text-white my-1', value),
-                        element('p', 'text-xs text-fuchsia-300', detail));
+                    const card = element('div', 'presentation-card promoters-kpi');
+                    const detail = element('div', 'promoters-kpi-detail', meta);
+                    if (attainment) detail.append(element('span', 'promoters-attainment', attainment));
+                    card.append(element('h3', 'metric-label', label),
+                        element('strong', 'metric-value', value), detail);
                     cards.append(card);
                 }
                 host.append(cards);
             }
             rows.sort((a, b) => b[metric] - a[metric] || b[goal] - a[goal] || compare(a.label, b.label));
-            renderSalesBars(host, rows.slice(0, 6), metric, false);
-            const goals = (value, target, formatter) => [target > 0 ? formatter.format(target) : '—',
-                formatter.format(value), rate(value, target), target > 0 ? formatter.format(target - value) : '—'];
-            table(host, [scope.label, 'Meta faturamento', 'Faturamento', '% faturamento', 'Saldo faturamento',
-                'Meta positivação', 'Positivados', '% positivação', 'Saldo positivação', 'Meta volume', 'Peso (kg)', 'Bonificação'],
-                rows.map(row => [row.label, ...goals(row.revenue, row.revenueGoal, money),
-                    ...goals(row.positive, row.positiveGoal, integer), row.volumeGoal > 0 ? integer.format(row.volumeGoal) : '—',
-                    integer.format(row.weight), money.format(row.bonus)]));
+            renderSalesBars(host, rows.slice(0, 6), metric);
+            renderSalesTable(host, 'Detalhamento por ' + scope.label.toLowerCase(),
+                [scope.label, 'Faturamento', 'Positivação', 'Volume', 'Bonificação'],
+                rows.map(row => [row.label,
+                    salesTableMetric(row.revenue, row.revenueGoal, money),
+                    salesTableMetric(row.positive, row.positiveGoal, integer),
+                    salesVolume(row.weight, row.volumeGoal), money.format(row.bonus)]));
         }
     }
     render();
 }
 
-function renderSalesBars(host, rows, metric, top) {
+function salesTableMetric(value, goal, format) {
+    const cell = element('div', 'promoters-table-metric');
+    const primary = element('div', 'promoters-table-primary');
+    primary.append(element('strong', '', format.format(value)),
+        element('span', 'promoters-attainment', rate(value, goal)));
+    cell.append(primary, element('span', 'promoters-table-detail', goal > 0
+        ? 'Meta: ' + format.format(goal) + ' · Saldo: ' + format.format(goal - value) : 'Sem meta'));
+    return cell;
+}
+
+function salesVolume(weight, goal) {
+    const cell = element('div', 'promoters-table-metric');
+    cell.append(element('strong', '', integer.format(weight) + ' kg'),
+        element('span', 'promoters-table-detail', goal > 0 ? 'Meta volume: ' + integer.format(goal) : 'Sem meta'));
+    return cell;
+}
+
+function renderSalesTable(host, title, headings, rows, note, ranking = false) {
+    const panel = element('section', 'promoters-panel');
+    const heading = element('div', 'promoters-panel-heading');
+    heading.append(element('h3', '', title));
+    if (note) heading.append(element('span', 'promoters-table-note', note));
+    const scroll = element('div', 'promoters-table-scroll swiper-no-swiping');
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', title);
+    const table = element('table', 'promoters-table' + (ranking ? ' promoters-ranking' : ''));
+    const head = element('thead', '');
+    const header = element('tr', '');
+    for (const label of headings) {
+        const th = element('th', '', label);
+        th.scope = 'col';
+        header.append(th);
+    }
+    head.append(header);
+    const body = element('tbody', '');
+    for (const values of rows) {
+        const row = element('tr', '');
+        for (const [index, value] of values.entries()) {
+            const isName = index === (ranking ? 1 : 0);
+            const cell = element(isName ? 'th' : 'td', '');
+            if (isName) cell.scope = 'row';
+            cell.append(value);
+            row.append(cell);
+        }
+        body.append(row);
+    }
+    if (!rows.length) {
+        const row = element('tr', '');
+        const cell = element('td', 'promoters-empty', 'Sem registros no arquivo para os filtros selecionados.');
+        cell.colSpan = headings.length;
+        row.append(cell);
+        body.append(row);
+    }
+    table.append(head, body);
+    scroll.append(table);
+    panel.append(heading, scroll);
+    host.append(panel);
+}
+
+function comparisonTrack(actual, goal, limit, ranking = false) {
+    const track = element('div', 'promoters-track');
+    track.setAttribute('aria-hidden', 'true');
+    const width = value => (100 * Math.max(0, value) / limit) + '%';
+    if (!ranking && goal > 0) {
+        const targetBar = element('div', 'promoters-goal-bar');
+        targetBar.style.width = width(goal);
+        track.append(targetBar);
+    }
+    const actualBar = element('div', 'promoters-actual-bar');
+    actualBar.style.width = width(actual);
+    track.append(actualBar);
+    if (ranking) {
+        const marker = element('div', 'promoters-goal-marker');
+        marker.style.left = width(goal);
+        track.append(marker);
+    }
+    return track;
+}
+
+function rankingProgress(row, ranked) {
+    const cell = element('div', 'promoters-ranking-progress');
+    const max = Math.max(1, ...ranked.map(item => item.revenue / item.revenueGoal));
+    cell.append(element('strong', 'promoters-attainment', rate(row.revenue, row.revenueGoal)),
+        comparisonTrack(row.revenue / row.revenueGoal, 1, max, true));
+    return cell;
+}
+
+function renderSalesBars(host, rows, metric) {
     if (!rows.length) return;
     const goal = metric + 'Goal';
     const format = metric === 'revenue' ? money : integer;
-    const max = Math.max(1, ...rows.flatMap(row => top ? [row[metric] / row[goal]] : [row[metric], row[goal]]));
-    const chart = element('div', 'rounded-xl border border-white/10 bg-white/5 p-4 space-y-2');
-    chart.append(element('h3', 'font-bold text-white', top ? 'Atingimento da meta de faturamento' :
-        (metric === 'revenue' ? 'Faturamento' : 'Positivação') + ' · maiores realizados'),
-        element('p', 'text-xs text-slate-300', top ? 'Rosa = atingimento · marca vertical = 100%' : 'Rosa = realizado · cinza = meta'));
-    for (const [index, row] of rows.entries()) {
-        const line = element('div', 'grid sm:grid-cols-2 gap-1 sm:gap-3 items-center');
-        const caption = top ? rate(row[metric], row[goal]) :
-            format.format(row[metric]) + ' / ' + (row[goal] > 0 ? format.format(row[goal]) : '—');
-        line.append(element('p', 'text-sm text-slate-200', (top ? (index + 1) + '. ' : '') + row.label + ' · ' + caption));
-        const track = element('div', 'relative rounded bg-white/5 space-y-1');
-        track.setAttribute('aria-hidden', 'true');
-        for (const [value, color] of top ? [[row[metric] / row[goal], 'bg-fuchsia-500']] :
-            [[row[metric], 'bg-fuchsia-500'], [row[goal], 'bg-slate-400']]) {
-            const bar = element('div', 'h-2 rounded ' + color);
-            bar.style.width = (100 * Math.max(0, value) / max) + '%';
-            track.append(bar);
-        }
-        if (top) {
-            const marker = element('div', 'absolute top-0 bottom-0 w-px bg-white');
-            marker.style.left = (100 / max) + '%';
-            track.append(marker);
-        }
-        line.append(track);
-        chart.append(line);
+    const max = Math.max(1, ...rows.flatMap(row => [row[metric], row[goal]]));
+    const chart = element('section', 'presentation-card promoters-chart');
+    const heading = element('div', 'promoters-chart-heading');
+    heading.append(element('h3', '', (metric === 'revenue' ? 'Faturamento' : 'Positivação') + ' · maiores realizados'));
+    const legend = element('div', 'promoters-chart-legend');
+    legend.append(element('span', 'promoters-legend-key', 'Realizado'), element('span', 'promoters-legend-key promoters-legend-goal', 'Meta'));
+    heading.append(legend);
+    const lines = element('div', 'promoters-chart-lines');
+    for (const row of rows) {
+        const line = element('div', 'promoters-chart-line');
+        const title = element('div', 'promoters-chart-line-title');
+        title.append(element('strong', '', row.label), element('span', '',
+            format.format(row[metric]) + ' / ' + (row[goal] > 0 ? format.format(row[goal]) : '—')));
+        line.append(title, comparisonTrack(row[metric], row[goal], max));
+        lines.append(line);
     }
+    chart.append(heading, lines);
     host.append(chart);
 }
