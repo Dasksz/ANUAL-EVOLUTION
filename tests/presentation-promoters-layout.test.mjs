@@ -52,7 +52,7 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
 
         assert.deepEqual(slides[0].querySelectorAll('thead')[0].querySelectorAll('th').map(th => th.text()),
             ['Filial', 'Faturamento', 'Positivação', 'Volume', 'Bonificação / Perda']);
-        assert.match(slides[0].querySelectorAll('tbody')[0].text(), /Saldo:.*Meta volume:/);
+        assert.match(slides[0].querySelectorAll('tbody')[0].text(), /Gap:.*Meta volume:/);
         const sections = () => slides[0].querySelectorAll('section');
         const headings = () => sections().map(section => section.querySelectorAll('h3')[0].text());
         assert.deepEqual(headings(), [

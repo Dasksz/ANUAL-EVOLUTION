@@ -374,7 +374,7 @@ function addSalesSlides(anchor, data) {
                     .sort((a, b) => b.revenue / b.revenueGoal - a.revenue / a.revenueGoal ||
                         b.revenue - a.revenue || compare(a.label, b.label)).slice(0, 10);
                 renderSalesTable(host, 'Classificação por faturamento',
-                    ['Pos.', 'Promotor', '% da meta', 'Realizado', 'Meta', 'Saldo para meta'],
+                    ['Pos.', 'Promotor', '% da meta', 'Realizado', 'Meta', 'Gap para meta'],
                     ranked.map((row, position) => [element('span', 'promoters-position', String(position + 1)), row.label,
                         rankingProgress(row, ranked), money.format(row.revenue),
                         money.format(row.revenueGoal), money.format(row.revenueGoal - row.revenue)]),
@@ -460,7 +460,7 @@ function salesTableMetric(value, goal, format) {
     primary.append(element('strong', '', format.format(value)),
         element('span', 'promoters-attainment', rate(value, goal)));
     cell.append(primary, element('span', 'promoters-table-detail', goal > 0
-        ? 'Meta: ' + format.format(goal) + ' · Saldo: ' + format.format(goal - value) : 'Sem meta'));
+        ? 'Meta: ' + format.format(goal) + ' · Gap: ' + format.format(goal - value) : 'Sem meta'));
     return cell;
 }
 
