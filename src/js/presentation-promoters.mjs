@@ -259,8 +259,29 @@ function groupSales(rows, identify) {
     return [...groups.values()];
 }
 
+// Old split workbooks included Foods in the General total. The existing
+// Salty rows are already exact for the same branch/team/promoter scope.
+function saltyLossOnly(rows) {
+    const id = row => JSON.stringify([row.branch, row.co, row.promoter]);
+    const salty = new Map();
+    for (const row of rows) {
+        if (key(row.segment) === 'salty' && Number.isFinite(row.loss)) {
+            const k = id(row);
+            salty.set(k, (salty.get(k) ?? 0) + row.loss);
+        }
+    }
+    const onlyFoods = new Set(['foods', 'toddy', 'toddynho', 'quaker / kerococo']);
+    return rows.map(row => {
+        if (!Number.isFinite(row.loss)) return row;
+        const segment = key(row.segment);
+        if (onlyFoods.has(segment)) return {...row, loss: 0};
+        if (segment === 'geral pepsico' && salty.has(id(row))) return {...row, loss: salty.get(id(row))};
+        return row;
+    });
+}
+
 function addSalesSlides(anchor, data) {
-    const [branches, teams, promoters] = data.rows;
+    const [branches, teams, promoters] = data.rows.map(saltyLossOnly);
     const segments = [...new Set(promoters.map(row => row.segment))];
     const state = {segment: segments.find(value => key(value) === 'geral pepsico') || segments[0],
         branch: '', co: '', promoter: '', metric: 'revenue'};

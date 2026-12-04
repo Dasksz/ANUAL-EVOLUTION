@@ -1184,7 +1184,7 @@ function getActiveExportView() {
             generatePresentationBtn.disabled = true;
             promoterClosingStatus.textContent = 'Lendo o fechamento de promotores…';
             try {
-                const {readPromoterClosing, promoterClosingKey} = await import('./presentation-promoters.mjs?v=7');
+                const {readPromoterClosing, promoterClosingKey} = await import('./presentation-promoters.mjs?v=8');
                 if (!/\.xlsx$/i.test(file.name)) throw new Error('Selecione um arquivo .xlsx.');
                 if (file.size > 30 * 1024 * 1024) throw new Error('O Excel deve ter até 30 MB.');
                 let workbook;
@@ -4471,7 +4471,7 @@ async function loadBoxesView() {
     
     // Aggregate all requested branches in the database, including distinct clients.
 async function fetchDashboardData(filters, isBackground = false, forceRefresh = false) {
-        const cacheKey = generateCacheKey('dashboard_data', filters);
+        const cacheKey = generateCacheKey('dashboard_data_salty_loss', filters);
         const CACHE_TTL = 1000 * 60 * 60 * 24; // 24 Hours TTL
 
         // 1. Try Cache
@@ -4654,7 +4654,7 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
         
         // Helper to check and add
         const checkAndAdd = async (label, filters) => {
-             const key = generateCacheKey('dashboard_data', filters);
+             const key = generateCacheKey('dashboard_data_salty_loss', filters);
              const cached = await getFromCache(key);
              // We check existence only; validity is handled by data version clear
              if (!cached) {
@@ -4704,7 +4704,7 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
 
     function addToPrefetchQueue(label, filters) {
         // Avoid duplicates in queue
-        const key = generateCacheKey('dashboard_data', filters);
+        const key = generateCacheKey('dashboard_data_salty_loss', filters);
         // Simple check if already queued (could be improved)
         if (!prefetchQueue.some(item => item.key === key)) {
             prefetchQueue.push({ label, filters, key });
@@ -4835,7 +4835,7 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
         const processIndicators = (d) => {
             const fat = d.faturamento || 0;
             const fatBase = d.total_sold_base || fat; // Use specific base if available, else fat
-            d.perc_perda = fatBase > 0 ? (d.bonificacao / fatBase) * 100 : null;
+            d.perc_perda = fatBase > 0 && Number.isFinite(d.perdas) ? (d.perdas / fatBase) * 100 : null;
             d.perc_devolucao = fatBase > 0 ? (d.devolucao / fatBase) * 100 : null;
         };
         currentData.forEach(processIndicators);
