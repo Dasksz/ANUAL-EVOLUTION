@@ -225,11 +225,14 @@ const salesFields = {
 };
 
 function readSalesClosing(read, period, year, month) {
-    const rows = salesSheets.map((sheet, level) => {
-        const source = read(sheet);
+    const sheets = salesSheets.map(read);
+    const hasSplit = sheets.some(source => source.some(row => 'Perda (R$)' in row));
+    const rows = sheets.map((source, level) => {
+        const sheet = salesSheets[level];
         if (!source.length || source.some(row => !row.Segmento || !row.Filial ||
             (level >= 1 && !row['Co-coordenador']) || (level === 2 && (!codeOf(row) || !row.Promotor)) ||
-            Object.values(salesFields).some(field => typeof row[field] !== 'number' || !Number.isFinite(row[field])))) {
+            Object.values(salesFields).some(field => typeof row[field] !== 'number' || !Number.isFinite(row[field])) ||
+            (hasSplit && !Number.isFinite(row['Perda (R$)'])))) {
             throw new Error('A aba "' + sheet + '" está vazia ou tem colunas de vendas inválidas.');
         }
         return source.map(row => ({
@@ -238,6 +241,7 @@ function readSalesClosing(read, period, year, month) {
             coName: String(row['Co-coordenador'] || ''),
             promoter: codeOf(row), promoterName: String(row.Promotor || ''),
             ...Object.fromEntries(Object.entries(salesFields).map(([name, column]) => [name, row[column]])),
+            loss: hasSplit ? row['Perda (R$)'] : null,
         }));
     });
     return {kind: 'sales', period, year: Number(year), month: Number(month), rows};
@@ -247,9 +251,10 @@ function groupSales(rows, identify) {
     const groups = new Map();
     for (const row of rows) {
         const [id, label] = identify(row);
-        if (!groups.has(id)) groups.set(id, {label, ...Object.fromEntries(Object.keys(salesFields).map(field => [field, 0]))});
+        if (!groups.has(id)) groups.set(id, {label, loss: 0, ...Object.fromEntries(Object.keys(salesFields).map(field => [field, 0]))});
         const group = groups.get(id);
         for (const field of Object.keys(salesFields)) group[field] += row[field];
+        group.loss = group.loss !== null && Number.isFinite(row.loss) ? group.loss + row.loss : null;
     }
     return [...groups.values()];
 }
@@ -366,7 +371,6 @@ function addSalesSlides(anchor, data) {
                         total.positiveGoal > 0 ? 'Meta: ' + integer.format(total.positiveGoal) : 'Sem meta',
                         total.positiveGoal > 0 ? rate(total.positive, total.positiveGoal) : ''],
                     ['Peso vendido', integer.format(total.weight) + ' kg', total.volumeGoal > 0 ? 'Meta volume: ' + integer.format(total.volumeGoal) : ''],
-                    ['Bonificação', money.format(total.bonus), 'Valor registrado separadamente'],
                 ]) {
                     const card = element('div', 'presentation-card promoters-kpi');
                     const detail = element('div', 'promoters-kpi-detail', meta);
@@ -375,6 +379,13 @@ function addSalesSlides(anchor, data) {
                         element('strong', 'metric-value', value), detail);
                     cards.append(card);
                 }
+                const splitCard = element('div', 'presentation-card promoters-kpi promoters-kpi-financial-split');
+                splitCard.append(financialPart('Bonificação', total.loss === null ? null : total.bonus),
+                    financialPart('Perda', total.loss,
+                        total.loss === null ? '' : lossShare(total.loss, total.revenue)));
+                if (total.loss === null) splitCard.append(element('div', 'promoters-kpi-detail',
+                    'Excel anterior: ' + money.format(total.bonus) + ' somados. Reexporte para separar.'));
+                cards.append(splitCard);
                 host.append(cards);
             }
             const views = scope.levels.map(level => ({
@@ -388,15 +399,38 @@ function addSalesSlides(anchor, data) {
             }
             for (const {label, rows} of views) {
                 renderSalesTable(host, 'Detalhamento por ' + label.toLowerCase(),
-                    [label, 'Faturamento', 'Positivação', 'Volume', 'Bonificação'],
+                    [label, 'Faturamento', 'Positivação', 'Volume', 'Bonificação / Perda'],
                     rows.map(row => [row.label,
                         salesTableMetric(row.revenue, row.revenueGoal, money),
                         salesTableMetric(row.positive, row.positiveGoal, integer),
-                        salesVolume(row.weight, row.volumeGoal), money.format(row.bonus)]));
+                        salesVolume(row.weight, row.volumeGoal), salesBonusLoss(row)]));
             }
         }
     }
     render();
+}
+
+function lossShare(loss, revenue) {
+    return revenue > 0
+        ? new Intl.NumberFormat('pt-BR', {style: 'percent', maximumFractionDigits: 2}).format(loss / revenue) + ' do faturamento'
+        : 'Sem faturamento positivo';
+}
+
+function financialPart(label, value, detail = '') {
+    const part = element('div', 'promoters-financial-part');
+    part.append(element('h3', 'metric-label', label),
+        element('strong', 'metric-value', value === null ? '—' : money.format(value)));
+    if (detail) part.append(element('div', 'promoters-kpi-detail', detail));
+    return part;
+}
+
+function salesBonusLoss(row) {
+    if (row.loss === null) return money.format(row.bonus) + ' (total sem separação)';
+    const cell = element('div', 'promoters-table-metric');
+    cell.append(element('span', '', 'Bonificação: ' + money.format(row.bonus)),
+        element('span', '', 'Perda: ' + money.format(row.loss)),
+        element('span', 'promoters-table-detail', lossShare(row.loss, row.revenue)));
+    return cell;
 }
 
 function salesTableMetric(value, goal, format) {

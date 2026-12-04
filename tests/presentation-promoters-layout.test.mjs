@@ -51,7 +51,7 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         }
 
         assert.deepEqual(slides[0].querySelectorAll('thead')[0].querySelectorAll('th').map(th => th.text()),
-            ['Filial', 'Faturamento', 'Positivação', 'Volume', 'Bonificação']);
+            ['Filial', 'Faturamento', 'Positivação', 'Volume', 'Bonificação / Perda']);
         assert.match(slides[0].querySelectorAll('tbody')[0].text(), /Saldo:.*Meta volume:/);
         const sections = () => slides[0].querySelectorAll('section');
         const headings = () => sections().map(section => section.querySelectorAll('h3')[0].text());
@@ -87,6 +87,47 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         filter(3, '1');
         assert.match(sections()[3].text(), /120%/);
         assert.match(sections()[2].text(), /120%/);
+    } finally {
+        delete globalThis.document;
+    }
+});
+
+
+test('a single card separates bonus and loss and uses the filtered revenue denominator', () => {
+    globalThis.document = {createElement: tag => new Node(tag)};
+    try {
+        const a = {...record('Geral PepsiCo', '05', 'A', '1', 'Ana', 100, 150),
+            'Bonificação (R$)': 20, 'Perda (R$)': 5};
+        const b = {...record('Geral PepsiCo', '08', 'B', '2', 'Bruno', 150, 150),
+            'Bonificação (R$)': 0, 'Perda (R$)': 0};
+        const c = {...record('Foods', '05', 'A', '1', 'Ana', 0, 100),
+            'Bonificação (R$)': 0, 'Perda (R$)': 5};
+        const rows = [a,b,c];
+        const sheets = {'Índice': [{Item: 'Período', Descrição: 'novembro de 2026'}],
+            'Por filial': rows, 'Por co-coordenador': rows, 'Por promotor': rows};
+        const reader = (sheet) => readPromoterClosing({Sheets: sheet},
+            {utils: {sheet_to_json: x => x}}, 2026, 11);
+        const slides = [];
+        addPromoterSlides({before: slide => slides.push(slide)}, reader(sheets));
+        const card = () => slides[0].querySelectorAll('div').find(node =>
+            node.className?.includes('promoters-kpi-financial-split'));
+        assert.match(card().text(), /Bonificação.*20,00.*Perda.*5,00.*2% do faturamento/);
+        const filter = (id, value) => {
+            const option = slides[0].querySelectorAll('select').find(node => node.id === id);
+            option.value = value;
+            option.events.change();
+        };
+        filter('promoters-0-branch', '05');
+        assert.match(card().text(), /5% do faturamento/);
+        filter('promoters-0-segment', 'Foods');
+        assert.match(card().text(), /Sem faturamento positivo/);
+        const old = {...a};
+        delete old['Perda (R$)'];
+        assert.throws(() => reader({...sheets, 'Por filial': [old]}), /colunas de vendas inválidas/);
+        const legacy = [];
+        addPromoterSlides({before: slide => legacy.push(slide)}, reader({...sheets,
+            'Por filial': [old], 'Por co-coordenador': [old], 'Por promotor': [old]}));
+        assert.match(legacy[0].text(), /Excel anterior:.*20,00 somados.*Reexporte/);
     } finally {
         delete globalThis.document;
     }

@@ -57,6 +57,9 @@
     overflow-wrap: anywhere;
 }
 .promoters-kpi-detail { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; color: var(--promoters-muted); font-size: .72rem; }
+.promoters-kpi-financial-split { display: flex; flex-direction: column; gap: .45rem; }
+.promoters-financial-part + .promoters-financial-part { border-top: 1px solid rgb(255 255 255 / .12); padding-top: .45rem; }
+.promoters-kpi-financial-split .metric-value { font-size: clamp(.95rem, 1.65vw, 1.32rem); margin: .15rem 0; }
 .promoters-attainment { color: var(--promoters-accent); font-weight: 600; white-space: nowrap; }
 .promoters-chart-heading, .promoters-panel-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; }
 .promoters-chart-heading h3, .promoters-panel-heading h3 { font-size: .76rem; text-transform: uppercase; letter-spacing: .055em; font-weight: 700; }

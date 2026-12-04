@@ -1,5 +1,5 @@
 import { loadClosingData } from "./presentation-load.mjs?v=1";
-import {addPromoterSlides, promoterClosingKey} from "./presentation-promoters.mjs?v=6";
+import {addPromoterSlides, promoterClosingKey} from "./presentation-promoters.mjs?v=7";
 import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-rankings";
 import { cascadeFilters } from "./loja-perfeita-filters.mjs?v=20261113-coordinator";
 import { renderDispute } from "./presentation-dispute.mjs?v=20261001-all-rankings";
