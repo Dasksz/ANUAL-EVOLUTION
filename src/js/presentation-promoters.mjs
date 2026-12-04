@@ -385,15 +385,15 @@ function addSalesSlides(anchor, data) {
             if (total) {
                 const cards = element('div', 'promoters-kpis');
                 const weightFormat = {format: value => integer.format(value) + ' kg'};
-                for (const [label, actual, goal, format, showAttainment] of [
-                    ['Faturamento', total.revenue, total.revenueGoal, money, true],
-                    ['Positivação', total.positive, total.positiveGoal, integer, true],
-                    ['Peso vendido', total.weight, total.volumeGoal, weightFormat, false],
+                for (const [label, actual, goal, format] of [
+                    ['Faturamento', total.revenue, total.revenueGoal, money],
+                    ['Positivação', total.positive, total.positiveGoal, integer],
+                    ['Peso vendido', total.weight, total.volumeGoal, weightFormat],
                 ]) {
                     const card = element('div', 'presentation-card promoters-kpi');
                     const detail = element('div', 'promoters-kpi-detail',
                         goal > 0 ? 'Meta: ' + format.format(goal) : 'Sem meta');
-                    if (showAttainment && goal > 0) {
+                    if (goal > 0) {
                         detail.append(element('span', 'promoters-attainment', rate(actual, goal)));
                     }
                     card.append(element('h3', 'metric-label', label),

@@ -26,8 +26,8 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
     try {
         const data = [
             record('Geral PepsiCo', '05', 'Equipe A', '1', 'Ana', 120, 100),
-            record('Geral PepsiCo', '08', 'Equipe B', '2', 'Bruno', 200, 200),
-            record('Geral PepsiCo', '05', 'Equipe A', '3', 'Sem meta', 500, 0),
+            {...record('Geral PepsiCo', '08', 'Equipe B', '2', 'Bruno', 200, 200), 'Peso vendido (kg)': 110},
+            {...record('Geral PepsiCo', '05', 'Equipe A', '3', 'Sem meta', 500, 0), 'Meta volume': 0},
             record('Foods', '08', 'Equipe B', '2', 'Bruno', 100, 200),
         ];
         const sheets = {'Índice': [{Item: 'Período', Descrição: 'novembro de 2026'}],
@@ -72,7 +72,8 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         for (const slide of slides.slice(0, 2)) {
             assert.match(kpi(slide, 'Faturamento').text(), /Gap: -R\$\s*520,00/);
             assert.match(kpi(slide, 'Positivação').text(), /Gap: 6/);
-            assert.match(kpi(slide, 'Peso vendido').text(), /Gap: 60 kg/);
+            assert.match(kpi(slide, 'Peso vendido').text(), /Gap: -70 kg/);
+            assert.match(kpi(slide, 'Peso vendido').text(), /Meta: 200 kg135%/);
         }
         const filter = (index, value) => {
             const select = slides[0].querySelectorAll('select')[index];
@@ -84,6 +85,7 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
             assert.match(kpi(slide, 'Faturamento').text(), /Gap: R\$\s*100,00/);
             assert.match(kpi(slide, 'Positivação').text(), /Gap: 2/);
             assert.match(kpi(slide, 'Peso vendido').text(), /Gap: 20 kg/);
+            assert.match(kpi(slide, 'Peso vendido').text(), /Meta: 100 kg80%/);
         }
         assert.equal(slides[2].querySelectorAll('select')[0].value, 'Foods');
         assert.equal(ranking().length, 1);
@@ -99,6 +101,12 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         filter(3, '1');
         assert.match(sections()[3].text(), /120%/);
         assert.match(sections()[2].text(), /120%/);
+        filter(3, '3');
+        for (const slide of slides.slice(0, 2)) {
+            const weight = kpi(slide, 'Peso vendido');
+            assert.match(weight.text(), /80 kg.*Sem meta/);
+            assert.doesNotMatch(weight.text(), /%|Gap:/);
+        }
     } finally {
         delete globalThis.document;
     }
