@@ -384,20 +384,24 @@ function addSalesSlides(anchor, data) {
             const total = groupSales(primarySource, () => ['', ''])[0];
             if (total) {
                 const cards = element('div', 'promoters-kpis');
-                for (const [label, value, meta, attainment] of [
-                    ['Faturamento', money.format(total.revenue),
-                        total.revenueGoal > 0 ? 'Meta: ' + money.format(total.revenueGoal) : 'Sem meta',
-                        total.revenueGoal > 0 ? rate(total.revenue, total.revenueGoal) : ''],
-                    ['Positivação', integer.format(total.positive),
-                        total.positiveGoal > 0 ? 'Meta: ' + integer.format(total.positiveGoal) : 'Sem meta',
-                        total.positiveGoal > 0 ? rate(total.positive, total.positiveGoal) : ''],
-                    ['Peso vendido', integer.format(total.weight) + ' kg', total.volumeGoal > 0 ? 'Meta volume: ' + integer.format(total.volumeGoal) : ''],
+                const weightFormat = {format: value => integer.format(value) + ' kg'};
+                for (const [label, actual, goal, format, showAttainment] of [
+                    ['Faturamento', total.revenue, total.revenueGoal, money, true],
+                    ['Positivação', total.positive, total.positiveGoal, integer, true],
+                    ['Peso vendido', total.weight, total.volumeGoal, weightFormat, false],
                 ]) {
                     const card = element('div', 'presentation-card promoters-kpi');
-                    const detail = element('div', 'promoters-kpi-detail', meta);
-                    if (attainment) detail.append(element('span', 'promoters-attainment', attainment));
+                    const detail = element('div', 'promoters-kpi-detail',
+                        goal > 0 ? 'Meta: ' + format.format(goal) : 'Sem meta');
+                    if (showAttainment && goal > 0) {
+                        detail.append(element('span', 'promoters-attainment', rate(actual, goal)));
+                    }
                     card.append(element('h3', 'metric-label', label),
-                        element('strong', 'metric-value', value), detail);
+                        element('strong', 'metric-value', format.format(actual)), detail);
+                    if (goal > 0) {
+                        const gap = Math.round((goal - actual) * 100) / 100 || 0;
+                        card.append(element('div', 'promoters-kpi-detail', 'Gap: ' + format.format(gap)));
+                    }
                     cards.append(card);
                 }
                 const splitCard = element('div', 'presentation-card promoters-kpi promoters-kpi-financial-split');

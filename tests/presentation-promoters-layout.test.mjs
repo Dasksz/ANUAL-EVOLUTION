@@ -67,12 +67,24 @@ test('sales layout keeps the grouped metrics, live filters and Top 10 attainment
         assert.match(ranking()[0].text(), /Ana.*120%/);
         assert.match(ranking()[1].text(), /Bruno.*100%/);
         assert.equal(slides[2].querySelectorAll('table').length, 1);
+        const kpi = (slide, label) => slide.querySelectorAll('div').find(node =>
+            node.className === 'presentation-card promoters-kpi' && node.querySelectorAll('h3')[0]?.text() === label);
+        for (const slide of slides.slice(0, 2)) {
+            assert.match(kpi(slide, 'Faturamento').text(), /Gap: -R\$\s*520,00/);
+            assert.match(kpi(slide, 'Positivação').text(), /Gap: 6/);
+            assert.match(kpi(slide, 'Peso vendido').text(), /Gap: 60 kg/);
+        }
         const filter = (index, value) => {
             const select = slides[0].querySelectorAll('select')[index];
             select.value = value;
             select.events.change();
         };
         filter(0, 'Foods');
+        for (const slide of slides.slice(0, 2)) {
+            assert.match(kpi(slide, 'Faturamento').text(), /Gap: R\$\s*100,00/);
+            assert.match(kpi(slide, 'Positivação').text(), /Gap: 2/);
+            assert.match(kpi(slide, 'Peso vendido').text(), /Gap: 20 kg/);
+        }
         assert.equal(slides[2].querySelectorAll('select')[0].value, 'Foods');
         assert.equal(ranking().length, 1);
         assert.match(ranking()[0].text(), /Bruno.*50%/);
