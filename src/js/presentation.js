@@ -4,7 +4,7 @@ import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-ran
 import { cascadeFilters } from "./loja-perfeita-filters.mjs?v=20261113-coordinator";
 import { renderDispute } from "./presentation-dispute.mjs?v=20261001-all-rankings";
 import supabase from "./supabase.js";
-import { rankClosingVendors } from "./presentation-top-ranking.mjs?v=1";
+import { rankClosingVendors } from "./presentation-top-ranking.mjs?v=2";
 import {
   buildClosingBranchTargets, buildClosingTargets, closingAttainment,
   closingEntityCode, closingSupervisorBranch, kilogramsToTonnes,
@@ -1074,8 +1074,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const selectedSup = selectSup.value;
     const activeTab = Array.from(tabs).find((btn) => btn.getAttribute("aria-pressed") === "true");
     const order = document.getElementById("top-vendedores-order");
-    const orderControl = document.getElementById("top-vendedores-order-control");
-    const thMeta = document.getElementById("top-vendedores-th-meta");
 
     const sups = [
       ...new Set(vendedoresData.map((v) => v.supervisor_nome).filter(Boolean)),
@@ -1108,10 +1106,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (thTrim) thTrim.textContent = "Pos. Trim Ant.";
       }
 
-      const isCurr = currentTab.startsWith("fat_");
-      const rankingMode = isCurr ? order.value : "actual";
-      orderControl.classList.toggle("hidden", !isCurr);
-      thMeta.classList.toggle("hidden", !isCurr);
+      const rankingMode = order.value;
+      const metric = currentTab.split("_")[0];
+      const fmt = metric === "fat" ? formatCurrency : metric === "ton" ? formatTonnes : formatNumber;
       const top10 = rankClosingVendors(vendedoresData, currentTab, currentSup, rankingMode, sellerTargets);
 
       tbody.innerHTML = top10
@@ -1126,8 +1123,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           const valYear = v[keyAntYear] || 0;
           const valTrim = v[keyAntTrim] || 0;
 
-          const fmt = isCurr ? formatCurrency : formatNumber;
-
           let medal = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 text-xs font-bold text-slate-300">${idx + 1}</span>`;
           if (idx === 0) medal = `🥇`;
           if (idx === 1) medal = `🥈`;
@@ -1141,7 +1136,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                             <div class="text-[10px] text-slate-500">${escapeRankingText(v.supervisor_nome || "N/A")}</div>
                         </td>
                         <td class="px-4 py-3 font-semibold text-fuchsia-400">${fmt(valAtual)}</td>
-                        ${isCurr ? `<td class="px-4 py-3 text-slate-300 whitespace-nowrap">${pct === null ? '<span title="Sem meta de faturamento no recorte">—</span>' : pct.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + "%"}</td>` : ""}
+                        <td class="px-4 py-3 text-slate-300 whitespace-nowrap">${pct === null ? '<span title="Sem meta para este indicador no recorte">—</span>' : pct.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + "%"}</td>
                         <td class="px-4 py-3 text-slate-400">${fmt(valYear)}</td>
                         <td class="px-4 py-3 text-slate-400">${fmt(valTrim)}</td>
                         <td class="px-4 py-3">${renderVarBadge(valAtual, valYear)}</td>
@@ -1152,7 +1147,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         .join("");
 
       if (top10.length === 0)
-        tbody.innerHTML = `<tr><td colspan="${isCurr ? 8 : 7}" class="px-4 py-4 text-center text-slate-500">${rankingMode === "target" ? "Nenhum vendedor com meta no recorte." : "Nenhum vendedor encontrado."}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-4 text-center text-slate-500">${rankingMode === "target" ? "Nenhum vendedor com meta no recorte." : "Nenhum vendedor encontrado."}</td></tr>`;
     };
 
     const profileIcon = document.getElementById("top-vendedores-profile-icon");
@@ -1229,6 +1224,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       style: "percent",
       maximumFractionDigits: 1,
     }).format(val / 100);
+  }
+
+  const tonnesFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+  function formatTonnes(kg) {
+    return tonnesFormat.format(kilogramsToTonnes(kg) ?? 0);
   }
 
   function formatNumber(val) {
