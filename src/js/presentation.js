@@ -1,3 +1,4 @@
+import { loadClosingData } from "./presentation-load.mjs?v=1";
 import {addPromoterSlides, promoterClosingKey} from "./presentation-promoters.mjs?v=6";
 import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-rankings";
 import { cascadeFilters } from "./loja-perfeita-filters.mjs?v=20261113-coordinator";
@@ -126,22 +127,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function loadData() {
     try {
-      // Call RPC without params to get the latest period
+      // If no period is specified, the server resolves the latest one.
 
       const urlParams = new URLSearchParams(window.location.search);
       const p_ano = urlParams.get('ano') || null;
       const p_mes = urlParams.get('mes') || null;
 
-      const { data: rpcData, error } = await supabase.rpc(
-        "get_closing_presentation_data",
-        { p_ano, p_mes }
-      );
-
-
-      if (error) throw error;
-      if (!rpcData || Object.keys(rpcData).length === 0) {
-        throw new Error("Nenhum dado encontrado no banco.");
-      }
+      const rpcData = await loadClosingData(supabase.rpc.bind(supabase), { p_ano, p_mes }, () => {
+        document.getElementById("loader-subtext").textContent =
+          "A consulta demorou mais que o previsto. Tentando novamente...";
+      });
 
       window.currentPresentationData = rpcData;
 
@@ -198,19 +193,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
 
-      // Fetch AI
-      document.getElementById("loader-text").textContent =
-        "Gerando análise com Inteligência Artificial...";
-      document.getElementById("loader-subtext").textContent =
-        "Conectando ao modelo LLM...";
-
-      aiAnalysisText = await generateAiAnalysis(p_ano, p_mes);
-      const analysisContent = document.getElementById("ai-analysis-content");
-      analysisContent.classList.add("whitespace-pre-wrap");
-      analysisContent.textContent = aiAnalysisText;
-
-      btnDownload.disabled = false;
+      // The summary is optional. Don't block the slides while it is generated.
+      const { ano, mes } = rpcData.meta.curr;
+      overlay.style.display = "none";
       if (openModalBtn) openModalBtn.classList.remove("hidden");
+      void generateAiAnalysis(String(ano), String(mes)).then(text => {
+        aiAnalysisText = text;
+        const analysisContent = document.getElementById("ai-analysis-content");
+        analysisContent.classList.add("whitespace-pre-wrap");
+        analysisContent.textContent = text;
+        btnDownload.disabled = false;
+      }).catch(error => {
+        console.warn("Análise automática temporariamente indisponível:", error);
+        document.getElementById("ai-analysis-content").textContent =
+          "Não foi possível gerar a análise automática.";
+      });
+
     } catch (err) {
       console.error("Erro na Apresentação:", err);
       alert("Erro ao carregar dados: " + err.message);
