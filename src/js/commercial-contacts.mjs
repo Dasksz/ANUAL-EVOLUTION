@@ -39,7 +39,7 @@
         if (!root) return;
         const query = (document.querySelector('#commercial-contacts-view [data-cc-search]')?.value || '').trim().toLocaleLowerCase('pt-BR');
         const filtered = records.filter((row) => row.recipient_type === currentType &&
-            `${row.recipient_name} ${row.recipient_code} ${row.branch_code || ''}`.toLocaleLowerCase('pt-BR').includes(query));
+            `${row.recipient_name} ${row.source_name || ''} ${row.recipient_code} ${row.branch_code || ''}`.toLocaleLowerCase('pt-BR').includes(query));
         document.querySelectorAll('#commercial-contacts-view [data-cc-filter]').forEach((button) => {
             const selected = button.dataset.ccFilter === currentType;
             button.setAttribute('aria-selected', String(selected));
@@ -60,14 +60,20 @@
         const isEvolution = document.body.dataset.app === 'evolution';
         const border = isEvolution ? 'border-white/10' : 'border-slate-800';
         const header = isEvolution ? 'bg-white/5 text-slate-300' : 'bg-slate-900 text-slate-300';
-        root.innerHTML = `<table class="w-full min-w-[760px] text-left text-sm"><thead class="${header}"><tr>
-            <th scope="col" class="px-4 py-3 font-semibold">Nome</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th>
+        root.innerHTML = `<table class="w-full min-w-[820px] text-left text-sm"><thead class="${header}"><tr>
+            <th scope="col" class="px-4 py-3 font-semibold">Nome completo (RH)</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th>
             <th scope="col" class="px-4 py-3 font-semibold">Telefone comercial</th><th scope="col" class="px-4 py-3 font-semibold">Status</th><th scope="col" class="px-4 py-3 font-semibold">Ação</th>
         </tr></thead><tbody>${filtered.map((row) => {
             const encoded = encodeURIComponent(row.recipient_code);
-            const status = row.active ? '<span class="text-emerald-400">Ativo</span>' : '<span class="text-slate-500">Inativo</span>';
+            const status = !row.active ? '<span class="text-slate-500">Inativo</span>'
+                : !row.identity_verified ? '<span class="text-amber-400">Nome pendente</span>'
+                : !row.commercial_phone ? '<span class="text-amber-400">WhatsApp pendente</span>'
+                : '<span class="text-emerald-400">Ativo</span>';
+            const nameCell = row.recipient_type === 'promotor' && !isEvolution
+                ? `<input data-cc-name type="text" autocomplete="name" aria-label="Nome completo no RH para ${escapeHtml(row.recipient_code)}" value="${escapeHtml(row.recipient_name)}" placeholder="Nome completo do RH" class="w-64 rounded-md border ${border} bg-black/20 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500">`
+                : `<span class="text-white">${escapeHtml(row.recipient_name)}</span>`;
             return `<tr class="border-t ${border}" data-cc-row data-type="${escapeHtml(row.recipient_type)}" data-code="${escapeHtml(encoded)}">
-                <td class="px-4 py-3 text-white">${escapeHtml(row.recipient_name)}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.recipient_code)}</td>
+                <td class="px-4 py-3">${nameCell}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.recipient_code)}</td>
                 <td class="px-4 py-3 text-slate-400">${escapeHtml(row.branch_code || '—')}</td>
                 <td class="px-4 py-3"><input data-cc-phone type="tel" inputmode="tel" autocomplete="tel" aria-label="Telefone comercial de ${escapeHtml(row.recipient_name)}" placeholder="+5573999999999" value="${escapeHtml(row.commercial_phone || '')}" class="w-52 rounded-md border ${border} bg-black/20 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"></td>
                 <td class="px-4 py-3">${status}</td>
@@ -110,8 +116,9 @@
                 try {
                     if (button.hasAttribute('data-cc-save')) {
                         const phone = rowEl.querySelector('[data-cc-phone]')?.value || '';
-                        await request({ action: 'save', record: { ...record, commercial_phone: phone } });
-                        setStatus(`Telefone de ${record.recipient_name} salvo.`);
+                        const recipientName = rowEl.querySelector('[data-cc-name]')?.value?.trim() || record.recipient_name;
+                        await request({ action: 'save', record: { ...record, recipient_name: recipientName, commercial_phone: phone } });
+                        setStatus(`Cadastro de ${recipientName} salvo.`);
                     } else {
                         await request({ action: 'set_active', recipient_type: type, recipient_code: code, active: !record.active });
                         setStatus(`${record.recipient_name} atualizado.`);
