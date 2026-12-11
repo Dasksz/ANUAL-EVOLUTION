@@ -275,3 +275,22 @@ body[data-app="evolution"] #goals-view [class~="ring-orange-500/30"] { --tw-ring
 body[data-app="evolution"] #jbp-view :is(#jbp-cliente-search,#jbp-rede-filter-btn) {
     background-color: #e9435614; border-color: #e943565c; color: #ffccd2;
 }
+
+/* Prime cursor set: logo with a top-left hotspot, red hand and red text caret. */
+@media (any-hover: hover) and (any-pointer: fine) and (forced-colors: none) {
+    body[data-app="evolution"] :is(#app-layout,#top-navbar,#side-menu) {
+        cursor: url("./prime-cursor.svg?v=2") 5 5, default;
+    }
+    body[data-app="evolution"] :is(#app-layout,#top-navbar,#side-menu) :where(
+        a[href],button:not(:disabled),.cursor-pointer,[role="button"]:not([aria-disabled="true"]),
+        [role="tab"]:not([aria-disabled="true"]),summary,select:not(:disabled),
+        input:is([type="checkbox"],[type="radio"],[type="button"],[type="submit"]):not(:disabled)
+    ) { cursor: url("./prime-cursor-link.svg?v=1") 12 3, pointer; }
+    body[data-app="evolution"] :is(#app-layout,#top-navbar,#side-menu) :where(
+        textarea:not(:disabled),input:not([type],[disabled]),[contenteditable]:not([contenteditable="false"]),
+        input:is([type="text"],[type="search"],[type="number"],[type="email"],[type="password"],[type="url"],[type="tel"]):not(:disabled)
+    ) { cursor: url("./prime-cursor-text.svg?v=1") 8 14, text; }
+    body[data-app="evolution"] :is(#app-layout,#top-navbar,#side-menu) :where(
+        :disabled,[aria-disabled="true"]
+    ) { cursor: not-allowed; }
+}

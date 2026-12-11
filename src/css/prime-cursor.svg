@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Chevron paths from the Prime mark, outlined for contrast against the dashboard. -->
+  <g transform="translate(5 5) rotate(-135) translate(-30 -15) translate(-.375 3.1875) scale(.3375)" stroke-linejoin="round">
+    <path d="M10,20 L40,35 L10,50 L25,35 Z" fill="#AA1930" stroke="#FFD2D9" stroke-width="2.5"/>
+    <path d="M30,10 L90,35 L30,60 L50,35 Z" fill="#E42843" stroke="#FFE6E9" stroke-width="2.5"/>
+  </g>
+</svg>
