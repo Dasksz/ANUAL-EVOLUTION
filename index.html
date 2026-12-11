@@ -212,7 +212,7 @@
 
 
 </head>
-<body class="flex flex-col min-h-screen">
+<body data-app="evolution" class="flex flex-col min-h-screen">
 
     <!-- Animated Background Lines (Original Dashboard Background) -->
     <div class="lines z-[-1]">
@@ -455,6 +455,7 @@
                         <span id="profile-dropdown-role">ADM</span>
                     </p>
                 </div>
+                <button type="button" id="profile-commercial-contacts-btn" class="hidden w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors" role="menuitem">Cadastros comerciais</button>
 
                 <!-- Actions -->
                 <button id="nav-uploader" aria-label="Fazer upload de arquivos" title="Abrir painel de upload" role="menuitem" class="w-full hidden text-left px-4 py-2.5 text-sm text-slate-400 hover:bg-orange-500/10 hover:text-orange-500 hover:pl-6 transition-all duration-200 flex items-center gap-3 group focus-visible:ring-2 focus-visible:ring-orange-500 focus:outline-none">
@@ -2484,6 +2485,23 @@
     <div class="mb-6"><h1 id="planning-title" class="text-3xl font-bold text-white mb-1">Planejamento</h1><p class="text-sm text-gray-400">Carteira, rota e oportunidades de mix por cliente</p></div>
     <div id="planning-content" class="min-h-[50vh]"></div>
 </section>
+<section id="commercial-contacts-view" aria-labelledby="commercial-contacts-title" class="hidden container mx-auto p-4 max-w-7xl animate-fade-in-up">
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-white/10 pb-4">
+        <div><h1 id="commercial-contacts-title" class="text-3xl font-bold text-white">Cadastros comerciais</h1><p class="text-sm text-slate-400 mt-1">Telefones comerciais compartilhados com o sistema de promotores.</p></div>
+        <button type="button" data-cc-refresh class="rounded-lg px-4 py-2 text-sm border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10">Atualizar</button>
+    </header>
+    <p data-cc-status role="status" class="min-h-6 mb-4 text-sm text-slate-400"></p>
+    <div class="flex flex-wrap gap-3 items-center mb-5">
+        <div class="flex rounded-lg border border-white/10 p-1 bg-black/20" role="tablist" aria-label="Tipo de cadastro">
+            <button type="button" data-cc-filter="promotor" role="tab" aria-selected="true" class="rounded-md px-4 py-2 text-sm bg-orange-600 text-white">Promotores</button>
+            <button type="button" data-cc-filter="vendedor" role="tab" aria-selected="false" class="rounded-md px-4 py-2 text-sm text-slate-300">Vendedores</button>
+        </div>
+        <input data-cc-search type="search" placeholder="Buscar por nome ou código" aria-label="Buscar por nome ou código" class="min-w-64 flex-1 max-w-md rounded-lg bg-black/20 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500">
+    </div>
+    <div data-cc-table class="overflow-x-auto rounded-xl border border-white/10 bg-black/20"></div>
+    <p class="mt-3 text-xs text-slate-500">Apenas administradores aprovados podem consultar ou editar estes cadastros.</p>
+</section>
+
 <section id="expenses-view" aria-labelledby="expenses-title" class="hidden container mx-auto p-4 max-w-7xl animate-fade-in-up">
     <header class="flex flex-wrap items-center justify-between gap-4 mb-8 border-b border-white/10 pb-4">
         <div>
@@ -3341,6 +3359,7 @@
     <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-3 w-80 sm:w-96 pointer-events-none"></div>
 
     <script type="module" src="src/js/app.js?v=20261204-salty-loss"></script>
+    <script type="module" src="src/js/commercial-contacts.mjs?v=1"></script>
     <script type="module" src="src/js/goal-meetings.mjs?v=20261008-5"></script>
     <script type="module" src="src/js/management-entry.mjs?v=20261008-1"></script>
 
