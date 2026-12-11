@@ -106,3 +106,32 @@ body[data-app="evolution"] .evo-nav-exports button { display: grid; place-items:
 @media (prefers-reduced-motion: reduce) {
     body[data-app="evolution"] #side-menu.evo-nav-rail { transition: none; }
 }
+
+/* Prime scrollbars: only the page viewport and the navigation's own scroll area. */
+html[data-app="evolution"] {
+    --evo-scroll-track: #050c19;
+    --evo-scroll-thumb: #e94356;
+    scrollbar-color: var(--evo-scroll-thumb) var(--evo-scroll-track);
+    scrollbar-width: thin;
+}
+/* The viewport color is inherited; do not recolor nested filters, dialogs and tables. */
+html[data-app="evolution"] > body { scrollbar-color: auto; }
+body[data-app="evolution"] .evo-nav-scroll { scrollbar-color: var(--evo-scroll-thumb) var(--evo-scroll-track); }
+
+@supports not (scrollbar-color: red blue) {
+    html[data-app="evolution"]::-webkit-scrollbar { width: 9px; height: 9px; }
+    body[data-app="evolution"] .evo-nav-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    html[data-app="evolution"]::-webkit-scrollbar-track,
+    body[data-app="evolution"] .evo-nav-scroll::-webkit-scrollbar-track {
+        background: var(--evo-scroll-track);
+    }
+    html[data-app="evolution"]::-webkit-scrollbar-thumb,
+    body[data-app="evolution"] .evo-nav-scroll::-webkit-scrollbar-thumb {
+        background: var(--evo-scroll-thumb);
+        border: 1px solid var(--evo-scroll-track);
+        border-radius: 8px;
+    }
+}
+@media (forced-colors: active) {
+    html[data-app="evolution"], body[data-app="evolution"] .evo-nav-scroll { scrollbar-color: auto; }
+}
