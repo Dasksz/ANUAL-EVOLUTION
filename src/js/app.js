@@ -2,6 +2,7 @@ import { changedDimensionRows, clientSummaryNeedsRefresh } from './dimension-syn
 import { createPlanningPanel } from './planning.mjs?v=20261110-financial-pdf';
 import { createCommercialHealthPanel } from './commercial-health.mjs?v=20261106-health-suppliers';
 import { createExpensePanel } from './expenses.mjs?v=20261211-prime-full';
+import { installNavigationRail } from './navigation-rail.mjs?v=20261211';
 import { startRefreshProgress } from './refresh-progress.mjs?v=20261023-compact';
 import * as DashboardGoals from './dashboard-goals.mjs?v=20261111-audit';
 import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-rankings";
@@ -411,48 +412,7 @@ let estrelasSelectedCategorias = [];
     const navJbpBtn = document.getElementById('nav-jbp-btn');
     // Export UI Logic
 
-    // Side Menu Elements
-    const hamburgerBtn = document.getElementById('hamburger-menu-btn');
-    const sideMenu = document.getElementById('side-menu');
-    const sideMenuOverlay = document.getElementById('side-menu-overlay');
-    const closeSideMenuBtn = document.getElementById('close-side-menu-btn');
-
-    function openSideMenu() {
-        if (!sideMenu || !sideMenuOverlay) return;
-        sideMenu.classList.remove('translate-x-full');
-        sideMenuOverlay.classList.remove('hidden');
-        // Small delay to allow display:block to apply before animating opacity
-        setTimeout(() => {
-            sideMenuOverlay.classList.remove('opacity-0');
-        }, 10);
-        document.body.classList.add('side-menu-open');
-    }
-
-    function closeSideMenu() {
-        if (!sideMenu || !sideMenuOverlay) return;
-        sideMenu.classList.add('translate-x-full');
-        sideMenuOverlay.classList.add('opacity-0');
-        setTimeout(() => {
-            sideMenuOverlay.classList.add('hidden');
-        }, 300); // Wait for transition
-        document.body.classList.remove('side-menu-open');
-    }
-
-    if (hamburgerBtn) hamburgerBtn.addEventListener('click', openSideMenu);
-    if (closeSideMenuBtn) closeSideMenuBtn.addEventListener('click', closeSideMenu);
-    if (sideMenuOverlay) sideMenuOverlay.addEventListener('click', closeSideMenu);
-
-    // Auto-close side menu on nav link click
-    document.querySelectorAll('.side-nav-item').forEach(link => {
-        link.addEventListener('click', () => {
-            if (window.innerWidth < 1024) { // Close on mobile/tablet
-                closeSideMenu();
-            } else {
-                closeSideMenu(); // Let's always close to give better UX when navigating
-            }
-        });
-    });
-
+    installNavigationRail(document, window);
 
 // Utility function to apply consistent styling to Excel worksheets
 
@@ -2167,8 +2127,12 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
 
     function setActiveNavLink(link) {
         if (!link) return;
-        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        document.querySelectorAll('.nav-link').forEach(l => {
+            l.classList.remove('active');
+            l.removeAttribute('aria-current');
+        });
         link.classList.add('active');
+        if (link.classList.contains('side-nav-item')) link.setAttribute('aria-current', 'page');
     }
 
     const resetViews = () => {
@@ -2405,7 +2369,6 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
     if (navGoalsBtn) {
         navGoalsBtn.addEventListener('click', (e) => {
             e.preventDefault();
-            if (window.innerWidth < 1024) closeSideMenu();
             renderView('goals');
         });
     }
