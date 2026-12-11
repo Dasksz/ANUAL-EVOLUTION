@@ -294,3 +294,24 @@ body[data-app="evolution"] #jbp-view :is(#jbp-cliente-search,#jbp-rede-filter-bt
         :disabled,[aria-disabled="true"]
     ) { cursor: not-allowed; }
 }
+
+/* Decorative blue slashes live in the top bar only, below the brand and profile controls. */
+body[data-app="evolution"] #top-navbar::before {
+    content: "";
+    position: absolute;
+    inset: 0 clamp(3rem, 7vw, 6.5rem) 0 auto;
+    inline-size: min(37vw, 30rem);
+    pointer-events: none;
+    background: linear-gradient(125deg,
+        transparent 0 39%,
+        #162d49 39% 52%,
+        transparent 52% 55%,
+        #23415f 55% 63%,
+        transparent 63% 66%,
+        #315477 66% 69%,
+        transparent 69% 100%);
+}
+body[data-app="evolution"] #top-navbar .top-nav-brand { position: relative; }
+@media (forced-colors: active) {
+    body[data-app="evolution"] #top-navbar::before { content: none; }
+}
