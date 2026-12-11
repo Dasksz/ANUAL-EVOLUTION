@@ -461,8 +461,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Custom colors for current month highlight
     const bgColorsCurr = currData.map((_, i) =>
-      i === targetMonthIndex ? "#d946ef" : "#a21caf",
-    ); // fuchsia highlight vs purple
+      i === targetMonthIndex ? "#E94356" : "#AD344A",
+    ); // highlight the selected month
 
     window.presentationEvolutionChartInstance = new Chart(ctx, {
       type: "bar",
@@ -479,7 +479,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           {
             label: `Ano Anterior (${prevYear})`,
             data: prevData,
-            backgroundColor: "#334155", // slate-700
+            backgroundColor: "#6488B3", // prior year
             borderRadius: 4,
             borderSkipped: false,
           },
@@ -1492,20 +1492,20 @@ document.addEventListener("DOMContentLoaded", async () => {
             {
               label: "Nota Média",
               data: scoreData,
-              borderColor: "#d946ef",
-              backgroundColor: "rgba(217, 70, 239, 0.15)",
+              borderColor: "#E94356",
+              backgroundColor: "rgba(233, 67, 86, 0.15)",
               fill: true,
               tension: 0.3,
               borderWidth: 3,
-              pointBackgroundColor: "#d946ef",
+              pointBackgroundColor: "#E94356",
               pointRadius: 4,
               yAxisID: "y"
             },
             {
               label: "Auditorias",
               data: auditsData,
-              borderColor: "#a855f7",
-              backgroundColor: "#a855f7",
+              borderColor: "#6488B3",
+              backgroundColor: "#6488B3",
               type: "bar",
               borderRadius: 4,
               barThickness: 16,
@@ -1555,7 +1555,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               display: true,
               position: "right",
               grid: { drawOnChartArea: false },
-              ticks: { color: "#a855f7", font: { size: 10 } }
+              ticks: { color: "#6488B3", font: { size: 10 } }
             }
           }
         }

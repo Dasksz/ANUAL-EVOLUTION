@@ -25,7 +25,7 @@ const expenseIcons = {
     "pie": "M12 3v9h9M10 4a8 8 0 1 0 10 10"
 };
 const surface = 'bg-[#151419]/80 border border-white/10 rounded-xl shadow-lg';
-const chartColors = {orange: '#f97316', comparison: '#64748b', extra: '#38bdf8', text: '#cbd5e1', grid: 'rgba(148, 163, 184, 0.18)'};
+const chartColors = {current: '#E94356', comparison: '#6488B3', extra: '#8DE4E1', text: '#cbd5e1', grid: 'rgba(148, 163, 184, 0.18)'};
 
 function panelIcon(name, green = false) {
     const badge = field('span', 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ' + (green ? 'bg-emerald-500/15 text-emerald-300' : 'bg-orange-500/10 text-orange-400'));
@@ -157,7 +157,7 @@ export function createExpensePanel({root, client}) {
             data: {
                 labels: data.map(row => row.label),
                 datasets: [
-                    {label: monthLabel(period), data: data.map(row => row.current), backgroundColor: chartColors.orange, borderRadius: 3},
+                    {label: monthLabel(period), data: data.map(row => row.current), backgroundColor: chartColors.current, borderRadius: 3},
                     {label: monthLabel(previous), data: data.map(row => row.previous), backgroundColor: chartColors.comparison, borderRadius: 3},
                 ],
             },
@@ -180,7 +180,7 @@ export function createExpensePanel({root, client}) {
         }
         charts.push(new window.Chart(canvas, {
             type: 'pie',
-            data: {labels: ['iFood', 'Extra'], datasets: [{data: totals, backgroundColor: [chartColors.orange, chartColors.extra], borderColor: '#151419', borderWidth: 2}]},
+            data: {labels: ['iFood', 'Extra'], datasets: [{data: totals, backgroundColor: [chartColors.current, chartColors.extra], borderColor: '#101C30', borderWidth: 2}]},
             options: {
                 responsive: true, maintainAspectRatio: false,
                 color: chartColors.text,
@@ -213,7 +213,7 @@ export function createExpensePanel({root, client}) {
                 datasets: [{
                     data: totals,
                     base: 0,
-                    backgroundColor: chartColors.orange,
+                    backgroundColor: chartColors.current,
                     barThickness: 24,
                     minBarLength: 3,
                 }],

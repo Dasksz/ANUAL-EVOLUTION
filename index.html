@@ -211,6 +211,7 @@
     <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.js"></script>
 
 
+    <link rel="stylesheet" href="src/css/evolution-visual.css?v=20261211-prime-full">
 </head>
 <body data-app="evolution" class="flex flex-col min-h-screen">
 
@@ -431,7 +432,10 @@
             <div class="w-8 h-8 relative mr-2">
                 <img src="logo.png" alt="PRIME Logo" class="w-full h-full object-contain">
             </div>
-            PRIME <span>| Distribuição</span>
+            <div class="evo-wordmark">
+                <strong>PRIME</strong>
+                <span>Distribuição</span>
+            </div>
         </div>
 
         <div class="top-nav-actions relative">
@@ -551,19 +555,18 @@
                     <!-- Main Dashboard Header (Visible only in Dashboard View) -->
                     <div id="main-dashboard-header">
                         <!-- Filters & Header -->
-                        <header class="mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                            <div class="flex items-center gap-3">
-                                
-                                <div>
-                                    <h1 class="text-3xl font-bold text-white">EVOLUTION</h1>
-                                    <p class="text-slate-500 text-sm">Dados obtidos via banco de dados</p>
-                                </div>
+                        <header class="evo-hero">
+                            <div class="evo-hero-copy">
+                                <p class="evo-eyebrow">VISÃO GERAL</p>
+                                <h1>Evolução</h1>
+                                <p class="evo-hero-description">Vendas, volume e cobertura</p>
                             </div>
                         </header>
 
                         <!-- Filters Grid -->
-                        <div class="bg-[#151419]/80 backdrop-blur-md border border-white/10 p-4 rounded-xl mb-6 shadow-lg relative z-[100]">
-                            <div class="flex flex-wrap items-end gap-3 mb-2">
+                        <div class="evo-filters bg-[#151419]/80 border border-white/10 p-4 rounded-xl mb-6 relative z-[100]">
+                            <div class="evo-section-kicker">Filtros do painel</div>
+                            <div class="evo-filter-grid flex flex-wrap items-end gap-3">
                                 
                             <div class="flex-1 min-w-[140px] relative"><label for="ano-filter" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Ano</label><select id="ano-filter" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 rounded-lg p-2 text-sm text-slate-400 h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500 appearance-none"><option value="todos">Todos</option></select></div>
                             <div class="flex-1 min-w-[140px] relative"><label for="mes-filter" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Mês</label><select id="mes-filter" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 rounded-lg p-2 text-sm text-slate-400 h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500 appearance-none"><option value="">Todos</option></select></div>
@@ -662,7 +665,8 @@
 
                     <!-- Main Dashboard Content -->
                     <div id="main-dashboard-content">
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+                        <h2 class="evo-section-kicker evo-metric-heading">Desempenho comercial</h2>
+                        <div class="evo-kpi-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
                             <div class="kpi-card p-3 rounded-lg flex flex-col justify-between h-[120px]">
                                 <div class="flex justify-between items-center mb-1">
                                     <p id="kpi-title-evo-ano-fat" class="text-xs text-slate-500 font-bold">Tend. FAT vs Ano Ant.</p>
@@ -750,7 +754,7 @@
                         </div>
 
                         <!-- Secondary KPI Row (New 5 KPIs) -->
-                        <div id="secondary-kpi-row" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+                        <div id="secondary-kpi-row" class="evo-kpi-grid evo-kpi-secondary hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
                             <!-- KPI 1: Bonificação -->
                             <div class="kpi-card p-3 rounded-lg flex flex-col justify-between h-[120px]">
                                 <div class="flex justify-between items-center mb-1">
@@ -830,7 +834,7 @@
                         </div>
 
                         <!-- Chart Container with Calendar Button -->
-                        <div class="bg-[#151419] p-4 rounded-lg border border-white/10 mb-4 relative">
+                        <div class="evo-chart-panel bg-[#151419] p-4 rounded-lg border border-white/10 mb-4 relative">
                             <div class="main-chart-header">
                             <button id="calendar-btn" aria-label="Abrir Calendário" class="shrink-0 text-slate-500 hover:text-white focus:outline-none" title="Abrir Calendário">
                                 <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
@@ -850,7 +854,7 @@
                             <div id="main-chartContainer" class="relative h-96"></div>
                         </div>
 
-                        <div class="overflow-x-auto mb-6">
+                        <div class="evo-table-panel overflow-x-auto mb-6">
                             <table id="monthly-summary-table" class="min-w-full text-xs text-white collapsed-table">
                                 <thead class="sticky-header"><tr></tr></thead>
                                 <tbody id="monthly-summary-table-body"></tbody>
@@ -3358,7 +3362,7 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-3 w-80 sm:w-96 pointer-events-none"></div>
 
-    <script type="module" src="src/js/app.js?v=20261204-salty-loss"></script>
+    <script type="module" src="src/js/app.js?v=20261211-prime-full"></script>
     <script type="module" src="src/js/commercial-contacts.mjs?v=2"></script>
     <script type="module" src="src/js/goal-meetings.mjs?v=20261008-5"></script>
     <script type="module" src="src/js/management-entry.mjs?v=20261008-1"></script>

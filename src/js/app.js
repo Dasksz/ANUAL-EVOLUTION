@@ -1,7 +1,7 @@
 import { changedDimensionRows, clientSummaryNeedsRefresh } from './dimension-sync.mjs?v=20261103-1';
 import { createPlanningPanel } from './planning.mjs?v=20261110-financial-pdf';
 import { createCommercialHealthPanel } from './commercial-health.mjs?v=20261106-health-suppliers';
-import { createExpensePanel } from './expenses.mjs?v=19';
+import { createExpensePanel } from './expenses.mjs?v=20261211-prime-full';
 import { startRefreshProgress } from './refresh-progress.mjs?v=20261023-compact';
 import * as DashboardGoals from './dashboard-goals.mjs?v=20261111-audit';
 import { isVendorRankingEligible } from "./vendor-ranking.mjs?v=20261001-all-rankings";
@@ -5194,20 +5194,27 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
         container.appendChild(newCanvas);
 
         const ctx = newCanvas.getContext('2d');
-        const professionalPalette = { 'current': '#379fae', 'previous': '#eaf7f8', 'trend': '#ffaa4d' };
+        const professionalPalette = { current: '#E94356', previous: '#6488B3', trend: '#D9E6FA' };
+        const goalPalette = {
+            'Meta importada': { color: '#8DE4E1', dash: [8, 4] },
+            'Meta estimada': { color: '#C3A9F5', dash: [2, 4] },
+        };
 
         const datasets = datasetsData.map((d, i) => {
             let color = '#94a3b8'; // default
             if (d.isPrevious) color = professionalPalette.previous;
             if (d.isCurrent) color = professionalPalette.current;
             if (d.isTrend) color = professionalPalette.trend;
-            
+            const goalStyle = d.type === 'line' && Object.hasOwn(goalPalette, d.label)
+                ? goalPalette[d.label] : null;
+
             return {
                 ...d,
+                ...(goalStyle ? { borderDash: goalStyle.dash } : {}),
                 label: d.label,
                 data: d.data,
-                backgroundColor: d.backgroundColor || color,
-                borderColor: d.borderColor || color,
+                backgroundColor: goalStyle?.color || d.backgroundColor || color,
+                borderColor: goalStyle?.color || d.borderColor || color,
                 borderWidth: d.borderWidth !== undefined ? d.borderWidth : (type === 'line' ? 2 : 0),
                 borderSkipped: 'bottom',
                 borderRadius: {
@@ -5294,7 +5301,7 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
             </th>`;
         monthInitials.forEach(m => headerHTML += `<th class="px-2 py-2 text-center bg-transparent border-b border-white/50 font-light text-xs text-gray-300 summary-col-header transition-opacity duration-300 opacity-0">${m}</th>`);
         if (trendData) {
-            headerHTML += `<th class="px-2 py-2 text-center bg-transparent border-b border-white/50 text-[#ffaa4d] drop-shadow-[0_0_2px_rgba(255,170,77,0.5)] font-bold text-xs summary-col-header transition-opacity duration-300 opacity-0">Tendência</th>`;
+            headerHTML += `<th class="px-2 py-2 text-center bg-transparent border-b border-white/50 text-[#D9E6FA] font-bold text-xs summary-col-header transition-opacity duration-300 opacity-0">Tendência</th>`;
         }
         tableHead.innerHTML = headerHTML;
 
@@ -6259,8 +6266,8 @@ const body = document.getElementById('city-segmentation-table-body');
 
          // --- Chart Rendering ---
          const datasets = [];
-         const colors = ['#379fae', '#eaf7f8', '#06b6d4', '#8b5cf6'];
-         const trendColors = ['#ffaa4d', '#ffce99', '#ff8b3d', '#ffdfb3'];
+         const colors = ['#E94356', '#6488B3', '#6BBFCB', '#B79AE9'];
+         const trendColors = ['#F8B5BE', '#C5D8F2', '#B4ECEE', '#E0D3FF'];
 
          branches.forEach((b, idx) => {
              datasets.push({
@@ -7366,16 +7373,16 @@ const body = document.getElementById('city-segmentation-table-body');
                         {
                             label: `Ano ${prevYear}`,
                             data: prevData,
-                            backgroundColor: "rgba(241, 245, 249, 0.8)",
-                            borderColor: "#f1f5f9",
+                            backgroundColor: "rgba(100, 136, 179, 0.8)",
+                            borderColor: "#6488B3",
                             borderWidth: 1,
                             borderRadius: 4
                         },
                         {
                             label: `Ano ${baseYear}`,
                             data: currData,
-                            backgroundColor: "rgba(56, 189, 248, 0.8)",
-                            borderColor: "#38bdf8",
+                            backgroundColor: "rgba(233, 67, 86, 0.8)",
+                            borderColor: "#E94356",
                             borderWidth: 1,
                             borderRadius: 4
                         }
@@ -7952,9 +7959,9 @@ Valor: ${formatValue(item.valor, indicator)}`;
             const dailyColors = [
                 '#94a3b8', // Domingo (Slate)
                 '#60a5fa', // Segunda (Blue)
-                '#379fae', // Terca (Powder Blue - new palette)
-                '#eaf7f8', // Quarta (Light Blue - new palette)
-                '#ffaa4d', // Quinta (Orange - alternative)
+                '#6488B3', // Terça
+                '#D9E6FA', // Quarta
+                '#E94356', // Quinta
                 '#316a9a', // Sexta (Dark Blue - new palette)
                 '#a78bfa'  // Sabado (Purple)
             ];
@@ -8199,9 +8206,9 @@ Valor: ${formatValue(item.valor, indicator)}`;
             const dailyColors = [
                 '#94a3b8', // Domingo (Slate)
                 '#60a5fa', // Segunda (Blue)
-                '#379fae', // Terca (Powder Blue - new palette)
-                '#eaf7f8', // Quarta (Light Blue - new palette)
-                '#ffaa4d', // Quinta (Orange - alternative)
+                '#6488B3', // Terça
+                '#D9E6FA', // Quarta
+                '#E94356', // Quinta
                 '#316a9a', // Sexta (Dark Blue - new palette)
                 '#a78bfa'  // Sabado (Purple)
             ];
@@ -8271,8 +8278,8 @@ Valor: ${formatValue(item.valor, indicator)}`;
                 createChart('weeklyComparisonChart', 'line',
                     chartsData.weeklyCurrent.map((_, i) => `Semana ${i+1}`),
                     [
-                        { label: 'Mês Atual', data: chartsData.weeklyCurrent, borderColor: '#379fae', backgroundColor: '#379fae', tension: 0.4, isCurrent: true },
-                        { label: 'Média Histórica', data: chartsData.weeklyHistory, borderColor: '#eaf7f8', backgroundColor: '#eaf7f8', tension: 0.4, isPrevious: true }
+                        { label: 'Mês Atual', data: chartsData.weeklyCurrent, borderColor: '#E94356', backgroundColor: '#E94356', tension: 0.4, isCurrent: true },
+                        { label: 'Média Histórica', data: chartsData.weeklyHistory, borderColor: '#6488B3', backgroundColor: '#6488B3', tension: 0.4, isPrevious: true }
                     ]
                 );
             } else {
@@ -8287,7 +8294,7 @@ Valor: ${formatValue(item.valor, indicator)}`;
                 createChart('monthlyComparisonChart', 'bar', labels, [{
                     label: isFat ? 'Faturamento' : 'Clientes',
                     data: values,
-                    backgroundColor: '#379fae'
+                    backgroundColor: '#E94356'
                 }]);
             }
 
@@ -8540,14 +8547,14 @@ function renderInnovationsChart(data) {
                 {
                     label: labelM3,
                     data: prevM3Data,
-                    backgroundColor: '#eaf7f8',
+                    backgroundColor: '#6488B3',
                     borderSkipped: 'bottom',
                     borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 }
                 },
                 {
                     label: labelM2,
                     data: prevM2Data,
-                    backgroundColor: '#379fae',
+                    backgroundColor: '#E94356',
                     borderSkipped: 'bottom',
                     borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 }
                 },
@@ -8561,7 +8568,7 @@ function renderInnovationsChart(data) {
                 {
                     label: labelCurrent + ' (Mês Atual)',
                     data: currentData,
-                    backgroundColor: '#ffaa4d',
+                    backgroundColor: '#D9E6FA',
                     borderSkipped: 'bottom',
                     borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 }
                 }
@@ -10679,8 +10686,8 @@ function renderMixSaltyFoodsChart(data) {
             label: 'Realizado Salty',
             mixDisplayOrder: 1,
             data: saltyData,
-            borderColor: '#F97316', // orange
-            backgroundColor: 'rgba(249, 115, 22, 0.2)',
+            borderColor: '#E94356', // principal
+            backgroundColor: 'rgba(233, 67, 86, 0.2)',
             tension: 0.4,
             borderWidth: 1.5,
             pointRadius: 2.5,
@@ -12440,10 +12447,10 @@ async function renderGoalsChart(ano, filters = window.goalsMultiFilters || {}) {
         const fixedLegend = document.getElementById('goals-chart-legend');
         if (fixedLegend) {
             const legendItems = [
-                { label: `Ano ${prevYear}`, background: 'rgba(148, 163, 184, 0.5)', border: '#94a3b8' },
-                { label: `Ano ${currentYearNum}`, background: 'rgba(59, 130, 246, 0.8)', border: 'rgb(59, 130, 246)' },
-                { label: 'Meta Fixa', background: 'rgba(168, 85, 247, 0.55)', border: '#a855f7' },
-                { label: 'Meta Estimada', background: 'rgba(234, 179, 8, 0.5)', border: '#eab308' }
+                { label: `Ano ${prevYear}`, background: 'rgba(100, 136, 179, 0.65)', border: '#6488B3' },
+                { label: `Ano ${currentYearNum}`, background: 'rgba(233, 67, 86, 0.8)', border: '#E94356' },
+                { label: 'Meta Fixa', background: 'rgba(141, 228, 225, 0.55)', border: '#8DE4E1' },
+                { label: 'Meta Estimada', background: 'rgba(195, 169, 245, 0.5)', border: '#C3A9F5' }
             ];
 
             fixedLegend.innerHTML = legendItems.filter(item => !hidePosTargets || !item.label.startsWith('Meta')).map(item => `
@@ -12458,8 +12465,8 @@ async function renderGoalsChart(ano, filters = window.goalsMultiFilters || {}) {
             {
                 label: `Ano ${prevYear}`,
                 data: dataRealAnt,
-                backgroundColor: 'rgba(148, 163, 184, 0.5)', // slate-400
-                borderColor: '#94a3b8',
+                backgroundColor: 'rgba(100, 136, 179, 0.65)', // prior year
+                borderColor: '#6488B3',
                 borderWidth: 1,
                 borderRadius: 4,
                 categoryPercentage: 0.78,
@@ -12479,8 +12486,8 @@ async function renderGoalsChart(ano, filters = window.goalsMultiFilters || {}) {
             {
                 label: `Ano ${currentYearNum}`,
                 data: dataReal,
-                backgroundColor: 'rgba(59, 130, 246, 0.8)', // blue-500
-                borderColor: 'rgb(59, 130, 246)',
+                backgroundColor: 'rgba(233, 67, 86, 0.8)', // current year
+                borderColor: '#E94356',
                 borderWidth: 1,
                 borderRadius: 4,
                 categoryPercentage: 0.78,
@@ -12500,8 +12507,8 @@ async function renderGoalsChart(ano, filters = window.goalsMultiFilters || {}) {
             {
                 label: 'Meta Fixa',
                 data: dataMetaFixa,
-                backgroundColor: 'rgba(168, 85, 247, 0.55)', // purple-500
-                borderColor: '#a855f7',
+                backgroundColor: 'rgba(141, 228, 225, 0.55)', // fixed target
+                borderColor: '#8DE4E1',
                 borderWidth: 1,
                 borderRadius: 4,
                 categoryPercentage: 0.78,
@@ -12524,8 +12531,8 @@ async function renderGoalsChart(ano, filters = window.goalsMultiFilters || {}) {
             {
                 label: 'Meta Estimada',
                 data: dataMeta,
-                backgroundColor: 'rgba(234, 179, 8, 0.5)', // yellow-500
-                borderColor: '#eab308',
+                backgroundColor: 'rgba(195, 169, 245, 0.5)', // estimated target
+                borderColor: '#C3A9F5',
                 borderWidth: 1,
                 borderDash: [5, 5],
                 borderRadius: 4,
