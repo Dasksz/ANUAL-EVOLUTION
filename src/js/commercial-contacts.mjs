@@ -1,0 +1,135 @@
+(function () {
+    const endpoint = 'https://vawrdqreibhlfsfvxbpv.supabase.co/functions/v1/commercial-contacts';
+    const evolutionAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZhd3JkcXJlaWJobGZzZnZ4YnB2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjcwNzg1MTAsImV4cCI6MjA4MjY1NDUxMH0.-mAobZK_dc3QOwey3Z8NbrtybWPoPRfBqW_IN0gehl8';
+    let records = [];
+    let currentType = 'promotor';
+    let initialized = false;
+
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+
+    async function request(payload) {
+        const client = window.supabaseClient;
+        const { data: { session }, error } = await client.auth.getSession();
+        if (error || !session?.access_token) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                apikey: evolutionAnonKey,
+                Authorization: `Bearer ${session.access_token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Não foi possível acessar os cadastros comerciais.');
+        return result.data;
+    }
+
+    function setStatus(message, error = false) {
+        const el = document.querySelector('#commercial-contacts-view [data-cc-status]');
+        if (!el) return;
+        el.textContent = message || '';
+        el.className = `min-h-6 mb-4 text-sm ${error ? 'text-red-400' : 'text-slate-400'}`;
+    }
+
+    function render() {
+        const root = document.querySelector('#commercial-contacts-view [data-cc-table]');
+        if (!root) return;
+        const query = (document.querySelector('#commercial-contacts-view [data-cc-search]')?.value || '').trim().toLocaleLowerCase('pt-BR');
+        const filtered = records.filter((row) => row.recipient_type === currentType &&
+            `${row.recipient_name} ${row.recipient_code} ${row.branch_code || ''}`.toLocaleLowerCase('pt-BR').includes(query));
+        document.querySelectorAll('#commercial-contacts-view [data-cc-filter]').forEach((button) => {
+            const selected = button.dataset.ccFilter === currentType;
+            button.setAttribute('aria-selected', String(selected));
+            button.classList.toggle('bg-[#FF5E00]', selected && document.body.dataset.app !== 'evolution');
+            button.classList.toggle('bg-orange-600', selected && document.body.dataset.app === 'evolution');
+            button.classList.toggle('text-white', selected);
+            button.classList.toggle('text-slate-300', !selected);
+        });
+
+        if (!filtered.length) {
+            const message = currentType === 'vendedor'
+                ? 'Nenhum vendedor ativo do mês foi carregado para esta lista.'
+                : 'Nenhum promotor encontrado.';
+            root.innerHTML = `<p class="px-5 py-8 text-center text-sm text-slate-400">${message}</p>`;
+            return;
+        }
+
+        const isEvolution = document.body.dataset.app === 'evolution';
+        const border = isEvolution ? 'border-white/10' : 'border-slate-800';
+        const header = isEvolution ? 'bg-white/5 text-slate-300' : 'bg-slate-900 text-slate-300';
+        root.innerHTML = `<table class="w-full min-w-[760px] text-left text-sm"><thead class="${header}"><tr>
+            <th scope="col" class="px-4 py-3 font-semibold">Nome</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Telefone comercial</th><th scope="col" class="px-4 py-3 font-semibold">Status</th><th scope="col" class="px-4 py-3 font-semibold">Ação</th>
+        </tr></thead><tbody>${filtered.map((row) => {
+            const encoded = encodeURIComponent(row.recipient_code);
+            const status = row.active ? '<span class="text-emerald-400">Ativo</span>' : '<span class="text-slate-500">Inativo</span>';
+            return `<tr class="border-t ${border}" data-cc-row data-type="${escapeHtml(row.recipient_type)}" data-code="${escapeHtml(encoded)}">
+                <td class="px-4 py-3 text-white">${escapeHtml(row.recipient_name)}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.recipient_code)}</td>
+                <td class="px-4 py-3 text-slate-400">${escapeHtml(row.branch_code || '—')}</td>
+                <td class="px-4 py-3"><input data-cc-phone type="tel" inputmode="tel" autocomplete="tel" aria-label="Telefone comercial de ${escapeHtml(row.recipient_name)}" placeholder="+5573999999999" value="${escapeHtml(row.commercial_phone || '')}" class="w-52 rounded-md border ${border} bg-black/20 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"></td>
+                <td class="px-4 py-3">${status}</td>
+                <td class="px-4 py-3 whitespace-nowrap"><button type="button" data-cc-save class="rounded-md bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-500">Salvar</button>
+                <button type="button" data-cc-toggle class="ml-2 text-xs text-slate-400 hover:text-white">${row.active ? 'Desativar' : 'Ativar'}</button></td>
+            </tr>`;
+        }).join('')}</tbody></table>`;
+    }
+
+    async function load() {
+        setStatus('Carregando cadastros…');
+        try {
+            records = await request({ action: 'list' }) || [];
+            render();
+            setStatus(`${records.filter((row) => row.recipient_type === currentType).length} cadastro(s) nesta categoria.`);
+        } catch (error) {
+            setStatus(error.message, true);
+            const root = document.querySelector('#commercial-contacts-view [data-cc-table]');
+            if (root) root.innerHTML = '';
+        }
+    }
+
+    function init() {
+        if (!initialized) {
+            initialized = true;
+            document.querySelector('#commercial-contacts-view [data-cc-refresh]')?.addEventListener('click', load);
+            document.querySelector('#commercial-contacts-view [data-cc-search]')?.addEventListener('input', render);
+            document.querySelectorAll('#commercial-contacts-view [data-cc-filter]').forEach((button) => {
+                button.addEventListener('click', () => { currentType = button.dataset.ccFilter; render(); loadCount(); });
+            });
+            document.querySelector('#commercial-contacts-view [data-cc-table]')?.addEventListener('click', async (event) => {
+                const button = event.target.closest('[data-cc-save], [data-cc-toggle]');
+                if (!button) return;
+                const rowEl = button.closest('[data-cc-row]');
+                const code = decodeURIComponent(rowEl?.dataset.code || '');
+                const type = rowEl?.dataset.type;
+                const record = records.find((item) => item.recipient_type === type && item.recipient_code === code);
+                if (!record) return;
+                button.disabled = true;
+                try {
+                    if (button.hasAttribute('data-cc-save')) {
+                        const phone = rowEl.querySelector('[data-cc-phone]')?.value || '';
+                        await request({ action: 'save', record: { ...record, commercial_phone: phone } });
+                        setStatus(`Telefone de ${record.recipient_name} salvo.`);
+                    } else {
+                        await request({ action: 'set_active', recipient_type: type, recipient_code: code, active: !record.active });
+                        setStatus(`${record.recipient_name} atualizado.`);
+                    }
+                    await load();
+                } catch (error) {
+                    setStatus(error.message, true);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
+        void load();
+    }
+
+    function loadCount() {
+        setStatus(`${records.filter((row) => row.recipient_type === currentType).length} cadastro(s) nesta categoria.`);
+    }
+
+    window.initCommercialContacts = init;
+})();

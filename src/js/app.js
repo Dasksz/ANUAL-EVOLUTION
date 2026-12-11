@@ -802,6 +802,7 @@ function getActiveExportView() {
     const profileDropdown = document.getElementById('profile-dropdown');
     const profileDropdownName = document.getElementById('profile-dropdown-name');
     const profileDropdownRole = document.getElementById('profile-dropdown-role');
+    const profileCommercialContactsBtn = document.getElementById('profile-commercial-contacts-btn');
 
     // Profile Dropdown Logic
     if (profileMenuBtn && profileDropdown) {
@@ -820,6 +821,11 @@ function getActiveExportView() {
         });
     }
 
+    profileCommercialContactsBtn?.addEventListener('click', () => {
+        profileDropdown?.classList.add('hidden');
+        if (String(window.userRole || '').trim().toLowerCase() === 'adm') void renderView('commercial-contacts');
+    });
+
     // Views
     const dashboardContainer = document.getElementById('dashboard-container');
     const uploaderModal = document.getElementById('uploader-modal');
@@ -829,6 +835,7 @@ function getActiveExportView() {
     const planningRoot = document.getElementById('planning-content');
     const planningPanel = createPlanningPanel({root: planningRoot, client: supabase});
     const expensesView = document.getElementById('expenses-view');
+    const commercialContactsView = document.getElementById('commercial-contacts-view');
     const navExpensesBtn = document.getElementById('nav-expenses-btn');
     const expensesPanel = createExpensePanel({root: expensesView, client: supabase});
     const commercialHealthView = document.getElementById('commercial-health-view');
@@ -1661,6 +1668,7 @@ function getActiveExportView() {
     function updateProfileMenu(name, role) {
         if (profileDropdownName) profileDropdownName.textContent = name || 'Usuário';
         if (profileDropdownRole) profileDropdownRole.textContent = role || 'Sem Função';
+        profileCommercialContactsBtn?.classList.toggle('hidden', String(role || '').trim().toLowerCase() !== 'adm');
     }
 
     async function checkProfileStatus(user) {
@@ -2169,6 +2177,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         commercialHealthPanel.deactivate();
         planningPanel.deactivate();
         if (planningView) planningView.classList.add('hidden');
+        commercialContactsView?.classList.add('hidden');
         dashboardContainer.classList.remove('hidden');
         uploaderModal.classList.add('hidden');
         mainDashboardView.classList.add('hidden');
@@ -2188,6 +2197,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
 
     async function renderView(view, options = {}) {
         if (view === 'expenses' && window.userRole !== 'adm') view = 'dashboard';
+        if (view === 'commercial-contacts' && String(window.userRole || '').trim().toLowerCase() !== 'adm') view = 'dashboard';
         // Push to history if not navigating back
         if (!options.skipHistory && currentActiveView && currentActiveView !== view) {
             viewHistory.push(currentActiveView);
@@ -2206,6 +2216,10 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         resetViews();
 
         switch (view) {
+            case 'commercial-contacts':
+                commercialContactsView?.classList.remove('hidden');
+                window.initCommercialContacts?.();
+                break;
             case 'dashboard':
                 mainDashboardView.classList.remove('hidden');
                 setActiveNavLink(navDashboardBtn);
