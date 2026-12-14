@@ -92,8 +92,11 @@
         const isEvolution = document.body.dataset.app === 'evolution';
         const border = isEvolution ? 'border-white/10' : 'border-slate-800';
         const header = isEvolution ? 'bg-white/5 text-slate-300' : 'bg-slate-900 text-slate-300';
-        root.innerHTML = `<table class="w-full min-w-[1050px] text-left text-sm"><thead class="${header}"><tr>
-            <th scope="col" class="px-4 py-3 font-semibold">Nome completo (RH)</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">CPF</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th><th scope="col" class="px-4 py-3 font-semibold">Supervisor</th>
+        const hierarchyHeaders = currentType === 'promotor'
+            ? '<th scope="col" class="px-4 py-3 font-semibold">Gerente</th><th scope="col" class="px-4 py-3 font-semibold">Coordenador</th>'
+            : '<th scope="col" class="px-4 py-3 font-semibold">Supervisor</th>';
+        root.innerHTML = `<table class="w-full min-w-[1200px] text-left text-sm"><thead class="${header}"><tr>
+            <th scope="col" class="px-4 py-3 font-semibold">Nome completo (RH)</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">CPF</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th>${hierarchyHeaders}
             <th scope="col" class="px-4 py-3 font-semibold">Telefone comercial</th><th scope="col" class="px-4 py-3 font-semibold">Status</th><th scope="col" class="px-4 py-3 font-semibold">Ação</th>
         </tr></thead><tbody>${filtered.map((row) => {
             const encoded = encodeURIComponent(row.recipient_code);
@@ -105,10 +108,13 @@
             const nameCell = row.recipient_type === 'promotor' && !isEvolution
                 ? `<input data-cc-name type="text" autocomplete="name" aria-label="Nome completo no RH para ${escapeHtml(row.recipient_code)}" value="${escapeHtml(row.recipient_name)}" placeholder="Nome completo do RH" class="w-64 rounded-md border ${border} bg-black/20 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500">`
                 : `<span class="text-white">${escapeHtml(row.recipient_name)}</span>`;
+            const hierarchyCells = row.recipient_type === 'promotor'
+                ? `<td class="px-4 py-3 text-slate-400">${escapeHtml(row.manager_name || '—')}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.coordinator_name || '—')}</td>`
+                : `<td class="px-4 py-3 text-slate-400">${escapeHtml(row.supervisor_name || row.supervisor_code || '—')}</td>`;
             return `<tr class="border-t ${border}" data-cc-row data-type="${escapeHtml(row.recipient_type)}" data-code="${escapeHtml(encoded)}">
                 <td class="px-4 py-3">${nameCell}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.recipient_code)}</td>
                 <td class="px-4 py-3 text-slate-400">${escapeHtml(row.cpf || '—')}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.branch_code || '—')}</td>
-                <td class="px-4 py-3 text-slate-400">${escapeHtml(row.supervisor_name || row.supervisor_code || '—')}</td>
+                ${hierarchyCells}
                 <td class="px-4 py-3"><input data-cc-phone type="tel" inputmode="tel" autocomplete="tel" aria-label="Telefone comercial de ${escapeHtml(row.recipient_name)}" placeholder="+5573999999999" value="${escapeHtml(row.commercial_phone || '')}" class="w-52 rounded-md border ${border} bg-black/20 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"></td>
                 <td class="px-4 py-3">${status}</td>
                 <td class="px-4 py-3 whitespace-nowrap"><button type="button" data-cc-save class="rounded-md bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-500">Salvar</button>
