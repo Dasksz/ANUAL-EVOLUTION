@@ -15,6 +15,7 @@ async function run(data, opts = {}) {
     ...Object.keys(data.historyChunks || {}), ...Object.keys(data.detailedChunks || {})
   ];
   const ctx = vm.createContext({ data, Date, Number, Set, Object,
+    window: {}, // app.js reads window.userRole; tests run as non-admin
     clientsChanged: opts.clientsChanged ?? false,
     dimensionsChanged: opts.dimensionsChanged ?? false,
     changedSalesPeriods,
