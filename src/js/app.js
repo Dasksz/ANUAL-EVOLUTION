@@ -1628,7 +1628,9 @@ function getActiveExportView() {
     function updateProfileMenu(name, role) {
         if (profileDropdownName) profileDropdownName.textContent = name || 'Usuário';
         if (profileDropdownRole) profileDropdownRole.textContent = role || 'Sem Função';
-        profileCommercialContactsBtn?.classList.toggle('hidden', String(role || '').trim().toLowerCase() !== 'adm');
+        const isAdmin = String(role || '').trim().toLowerCase() === 'adm';
+        profileCommercialContactsBtn?.classList.toggle('hidden', !isAdmin);
+        window.dispatchEvent(new CustomEvent('commercial-contacts-role-ready', { detail: { isAdmin } }));
     }
 
     async function checkProfileStatus(user) {
@@ -3071,6 +3073,10 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
                 updateStatus('Envio concluído. Metas em atualização no servidor.', 100);
             } else {
                 updateStatus('Nenhum resumo mensal precisa ser atualizado.', 100);
+            }
+            if (window.userRole === 'adm') {
+                Promise.resolve(window.refreshCommercialContactsBadge?.())
+                    .catch(error => AppLog.warn('Não foi possível atualizar o aviso de novos vendedores.', error));
             }
             return { refreshJobId };
 

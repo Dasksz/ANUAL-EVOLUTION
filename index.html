@@ -434,8 +434,9 @@
         </div>
 
         <div class="top-nav-actions relative">
-            <button class="user-avatar cursor-pointer hover:ring-2 hover:ring-orange-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 transition-all" id="profile-menu-btn" title="Perfil" aria-label="Menu do usuário" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-dropdown">
+            <button class="user-avatar relative cursor-pointer hover:ring-2 hover:ring-orange-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 transition-all" id="profile-menu-btn" title="Perfil" aria-label="Menu do usuário" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-dropdown">
                 <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                <span id="profile-commercial-contacts-icon-badge" class="hidden absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold leading-4 text-center px-1 border border-slate-900" aria-hidden="true"></span>
             </button>
 
             <!-- Dropdown Menu -->
@@ -451,7 +452,7 @@
                         <span id="profile-dropdown-role">ADM</span>
                     </p>
                 </div>
-                <button type="button" id="profile-commercial-contacts-btn" class="hidden w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors" role="menuitem">Cadastros comerciais</button>
+                <button type="button" id="profile-commercial-contacts-btn" class="hidden w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors flex items-center gap-2" role="menuitem"><span>Cadastros comerciais</span><span id="profile-commercial-contacts-menu-badge" class="hidden ml-auto min-w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-bold leading-5 text-center px-1" aria-hidden="true"></span></button>
 
                 <!-- Actions -->
                 <button id="nav-uploader" aria-label="Fazer upload de arquivos" title="Abrir painel de upload" role="menuitem" class="w-full hidden text-left px-4 py-2.5 text-sm text-slate-400 hover:bg-orange-500/10 hover:text-orange-500 hover:pl-6 transition-all duration-200 flex items-center gap-3 group focus-visible:ring-2 focus-visible:ring-orange-500 focus:outline-none">
@@ -3345,7 +3346,7 @@
     <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-3 w-80 sm:w-96 pointer-events-none"></div>
 
     <script type="module" src="src/js/app.js?v=20261214-expense-sync"></script>
-    <script type="module" src="src/js/commercial-contacts.mjs?v=2"></script>
+    <script type="module" src="src/js/commercial-contacts.mjs?v=20261214-roster"></script>
     <script type="module" src="src/js/goal-meetings.mjs?v=20261214-scrollbars"></script>
     <script type="module" src="src/js/management-entry.mjs?v=20261008-1"></script>
 
