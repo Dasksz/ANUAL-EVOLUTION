@@ -315,3 +315,35 @@ body[data-app="evolution"] #top-navbar .top-nav-brand { position: relative; }
 @media (forced-colors: active) {
     body[data-app="evolution"] #top-navbar::before { content: none; }
 }
+
+/* Loading states in Evolução retain their animations and use the Prime palette. */
+body[data-app="evolution"] #tela-loading {
+    background-color: var(--evo-deep) !important; /* Replaces legacy inline background. */
+}
+body[data-app="evolution"] :is(.dashboard-loading-overlay,#goals-chart-loading) {
+    background-color: #081122cc;
+}
+body[data-app="evolution"] :is(#tela-loading,#goals-chart-loading,#goals-loading) .animate-spin {
+    border-color: var(--evo-accent);
+}
+body[data-app="evolution"] .dashboard-loading-spinner {
+    border-color: var(--evo-edge);
+    border-top-color: var(--evo-accent);
+}
+
+/* The refresh monitor renders inline colors; override only its palette. */
+body[data-app="evolution"] #dashboard-refresh-progress {
+    background-color: var(--evo-panel) !important;
+    border-color: var(--evo-edge) !important;
+}
+body[data-app="evolution"] #dashboard-refresh-progress [data-track] {
+    background-color: #203654 !important;
+}
+body[data-app="evolution"] #dashboard-refresh-progress [data-fill] {
+    background-color: var(--evo-accent) !important;
+}
+body[data-app="evolution"] #dashboard-refresh-progress [data-reload] {
+    background-color: var(--evo-selection) !important;
+    border-color: var(--evo-action) !important;
+    color: var(--evo-accent-hover) !important;
+}
