@@ -60,6 +60,34 @@ function field(tag, className, content) {
     return node;
 }
 
+export async function requestExpenseSync(client, {
+    signal,
+    intervalMs = 5000,
+    maxWaitMs = 240000,
+    report = () => {},
+} = {}) {
+    const deadline = Date.now() + maxWaitMs;
+    async function rpc(name, args) {
+        signal?.throwIfAborted();
+        const op = client.rpc(name, args);
+        const {data, error} = await (signal && typeof op.abortSignal === 'function' ? op.abortSignal(signal) : op);
+        signal?.throwIfAborted();
+        if (error) throw error;
+        return data;
+    }
+    const job = await rpc('request_evolution_expense_sync');
+    if (!job?.id) throw new Error('Pedido de sincronização não confirmado.');
+    let state = job.status;
+    while (state === 'queued' || state === 'running') {
+        if (Date.now() >= deadline) return 'pending';
+        report(state);
+        await new Promise(resolve => setTimeout(resolve, intervalMs));
+        state = await rpc('get_evolution_expense_sync', {p_id: job.id});
+    }
+    if (state !== 'done') throw new Error('A rotina não concluiu a sincronização.');
+    return state;
+}
+
 export function createExpensePanel({root, client}) {
     const month = root.querySelector('[data-expense-month]');
     const status = root.querySelector('[data-expense-status]');
@@ -78,6 +106,7 @@ export function createExpensePanel({root, client}) {
     let charts = [];
     let syncedAt = '';
     let request = 0;
+    let manualSync;
     let limit = 100;
 
     function clearCharts() {
@@ -441,7 +470,8 @@ export function createExpensePanel({root, client}) {
         render();
     }
 
-    async function activate() {
+    async function activate({fromSync = false} = {}) {
+        if (manualSync && !fromSync) return;
         const id = ++request;
         refresh.disabled = true;
         status.textContent = 'Carregando gastos…';
@@ -467,21 +497,63 @@ export function createExpensePanel({root, client}) {
             const periods = [...new Set([currentMonth, ...entries.map(row => row.date.slice(0, 7))])].sort().reverse();
             month.replaceChildren(...periods.map(period => new Option(monthLabel(period), period)));
             month.value = periods.includes(previousSelection) ? previousSelection : currentMonth;
-            status.textContent = 'Última alteração sincronizada em ' + syncedAt;
+            status.textContent = (fromSync ? 'Sincronização concluída em ' : 'Última alteração sincronizada em ') + syncedAt;
             results.hidden = false;
             filters.hidden = false;
             updatePeriod();
         } catch (error) {
             if (id !== request) return;
             console.error('Erro ao carregar gastos', error);
-            status.textContent = 'Não foi possível atualizar os gastos.' + (syncedAt ? ' Dados exibidos de ' + syncedAt + '.' : '');
+            status.textContent = (fromSync ? 'Planilha sincronizada, mas não foi possível recarregar o painel.' : 'Não foi possível atualizar os gastos.') + (syncedAt ? ' Dados exibidos de ' + syncedAt + '.' : '');
         } finally {
-            if (id === request) refresh.disabled = false;
+            if (id === request && !manualSync) refresh.disabled = false;
+        }
+    }
+
+    async function syncNow() {
+        if (manualSync || refresh.disabled) return;
+        const controller = new AbortController();
+        manualSync = controller;
+        refresh.disabled = true;
+        refresh.setAttribute('aria-busy', 'true');
+        const id = ++request;
+        status.textContent = 'Solicitando sincronização com a planilha…';
+        try {
+            const outcome = await requestExpenseSync(client, {
+                signal: controller.signal,
+                report: state => {
+                    if (id !== request) return;
+                    status.textContent = state === 'running'
+                        ? 'Sincronizando lançamentos, saldos e comprovantes…'
+                        : 'Pedido recebido. Aguardando o início da sincronização…';
+                },
+            });
+            if (id !== request) return;
+            if (outcome === 'pending') {
+                status.textContent = 'A sincronização ainda não terminou. Clique em Atualizar painel para acompanhar.'
+                    + (syncedAt ? ' Dados exibidos de ' + syncedAt + '.' : '');
+                return;
+            }
+            await activate({fromSync: true});
+        } catch (error) {
+            if (id !== request) return;
+            console.error('Erro na sincronização manual de gastos', error);
+            status.textContent = 'Não foi possível confirmar a sincronização com a planilha.'
+                + (syncedAt ? ' Dados exibidos de ' + syncedAt + '.' : '');
+        } finally {
+            if (manualSync === controller) {
+                manualSync = null;
+                refresh.disabled = false;
+                refresh.removeAttribute('aria-busy');
+            }
         }
     }
 
     function deactivate() {
         request++;
+        manualSync?.abort();
+        manualSync = null;
+        refresh.removeAttribute('aria-busy');
         download.disabled = true;
         clearCharts();
         entries = [];
@@ -506,7 +578,7 @@ export function createExpensePanel({root, client}) {
             download.disabled = !selectedRows(month.value).length;
         }
     });
-    refresh.addEventListener('click', activate);
+    refresh.addEventListener('click', syncNow);
     more.addEventListener('click', () => {
         limit += 100;
         tableRows(selectedRows(month.value));
