@@ -4,41 +4,65 @@
     window.location.replace(app.href);
     return;
   }
+
   const install = document.getElementById('install');
   const status = document.getElementById('status');
-  let deferred;
+  const android = document.getElementById('android');
+  const ios = document.getElementById('ios');
   const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (isApple) document.getElementById('android').open = false;
-  if (/Android/i.test(navigator.userAgent)) document.getElementById('ios').open = false;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const guide = isApple ? ios : android;
+  let deferred;
+
+  if (isApple || isAndroid) {
+    (isApple ? android : ios).hidden = true;
+    install.textContent = isApple ? 'Como instalar no iPhone' : 'Instalar Evolução';
+    install.hidden = false;
+    install.setAttribute('aria-controls', guide.id);
+  }
+
   function show(message) {
     status.textContent = message;
     status.hidden = false;
   }
+  function openGuide() {
+    guide.open = true;
+    guide.querySelector('summary').focus();
+    guide.scrollIntoView({ block: 'nearest' });
+  }
+
   window.addEventListener('beforeinstallprompt', event => {
+    if (isApple) return;
     event.preventDefault();
     deferred = event;
     install.hidden = false;
   });
   install.addEventListener('click', async () => {
-    if (!deferred) return;
+    if (!deferred) {
+      openGuide();
+      return;
+    }
     const request = deferred;
     deferred = null;
-    install.hidden = true;
+    install.disabled = true;
     try {
       await request.prompt();
       if ((await request.userChoice).outcome === 'accepted') {
-        show('Procure o ícone do Evolução na tela inicial.');
+        install.hidden = true;
+        show('Pronto! Procure o ícone do Evolução na tela inicial.');
       } else {
-        show('Você também pode instalar pelo menu do Chrome.');
+        openGuide();
       }
     } catch {
-      show('Use o menu do Chrome para instalar o Evolução.');
+      openGuide();
+    } finally {
+      install.disabled = false;
     }
   });
   window.addEventListener('appinstalled', () => {
     deferred = null;
     install.hidden = true;
-    show('Evolução instalado. Abra pelo ícone na tela inicial.');
+    show('Pronto! Abra o Evolução pelo ícone na tela inicial.');
   });
 })();

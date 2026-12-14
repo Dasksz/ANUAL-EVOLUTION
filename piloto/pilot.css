@@ -22,3 +22,9 @@ details b{color:var(--text)}
 .open{color:var(--text);display:inline-flex;align-items:center;gap:.5em;min-height:44px;font-weight:700;text-underline-offset:4px;margin-top:5px}
 .open span{color:var(--red)}
 :focus-visible{outline:3px solid #88beff;outline-offset:4px}
+#install{width:min(100%,23rem);min-height:50px}
+#install:disabled{opacity:.65;cursor:progress}
+.steps{list-style:none;counter-reset:step;padding:0 0 4px;margin:0;color:var(--muted);font-size:.94rem}
+.steps li{counter-increment:step;position:relative;padding:.1rem 0 .8rem 2rem;min-height:2.12rem}
+.steps li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:.45rem;background:#203c5c;color:var(--text);font-weight:800;font-size:.8rem}
+.step-symbol{display:inline-block;vertical-align:-.22em;width:1.1em;height:1.1em;color:#a9ccff}

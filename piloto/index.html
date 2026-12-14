@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/evolucao-inicio-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/evolucao-inicio-180.png">
-  <link rel="stylesheet" href="./pilot.css">
-  <script src="./pilot.js" defer></script>
+  <link rel="stylesheet" href="./pilot.css?v=20261214-install">
+  <script src="./pilot.js?v=20261214-install" defer></script>
 </head>
 <body>
   <main>
@@ -20,22 +20,34 @@
       <img src="./icons/evolucao-inicio-192.png" width="55" height="55" alt="">
       <p><b>PRIME</b><span>Distribuição</span></p>
     </header>
-    <p class="eyebrow">Piloto para celular</p>
+    <p class="eyebrow">Atalho para celular</p>
     <h1>Instale o<br>Evolução</h1>
-    <p class="intro">Seu painel na tela inicial. Use a mesma conta e acesse os mesmos dados e permissões. A conexão com a internet continua necessária.</p>
+    <p class="intro">Coloque o painel na tela inicial. É rápido e você continua usando a mesma conta.</p>
     <button type="button" id="install" hidden>Instalar Evolução</button>
     <p id="status" role="status" hidden></p>
     <section aria-label="Como instalar">
-      <details id="android" open>
+      <details id="android">
         <summary>Android · Chrome</summary>
-        <p>Abra esta página no Chrome. Use o botão de instalação, se aparecer. Se não aparecer, toque em <b>⋮ → Adicionar à tela inicial → Instalar</b>.</p>
+        <ol class="steps">
+          <li>Abra este link no <b>Chrome</b>.</li>
+          <li>Toque nos <b>três pontos ⋮</b> no canto superior.</li>
+          <li>Escolha <b>Adicionar à tela inicial</b> ou <b>Instalar app</b> e confirme.</li>
+        </ol>
       </details>
-      <details id="ios" open>
+      <details id="ios">
         <summary>iPhone · Safari</summary>
-        <p>Abra esta página no Safari. Toque em <b>Compartilhar → Adicionar à Tela de Início</b>. Ative <b>Abrir como App da Web</b>, se essa opção aparecer, e toque em <b>Adicionar</b>.</p>
+        <ol class="steps">
+          <li>Abra este link no <b>Safari</b> e toque em <b>Compartilhar</b>
+            <svg class="step-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M7 9H5v13h14V9h-2"/></svg>.
+          </li>
+          <li>Escolha <b>Adicionar à Tela de Início</b>
+            <svg class="step-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8m-4-4v8"/></svg>.
+          </li>
+          <li>Se aparecer, ative <b>Abrir como App da Web</b>. Toque em <b>Adicionar</b>.</li>
+        </ol>
       </details>
     </section>
-    <a class="open" href="../">Abrir o Evolução no navegador <span aria-hidden="true">→</span></a>
+    <a class="open" href="../">Abrir sem instalar <span aria-hidden="true">→</span></a>
   </main>
 </body>
 </html>

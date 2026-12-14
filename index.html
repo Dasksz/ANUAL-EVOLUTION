@@ -209,7 +209,7 @@
 
 
     <link rel="stylesheet" href="src/css/evolution-visual.css?v=20261211-faixas-azuis">
-    <link rel="stylesheet" href="src/css/navigation-rail.css?v=20261214-scrollbars">
+    <link rel="stylesheet" href="src/css/navigation-rail.css?v=20261214-install">
     <link rel="stylesheet" href="src/css/prime-scrollbars.css?v=20261214-all-panels">
 </head>
 <body data-app="evolution" class="flex flex-col min-h-screen">
@@ -527,7 +527,18 @@
             <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 17v-6m-2 2l2-2 2 2"></path></svg>
         </button>
         </div>
+        <div class="evo-nav-install">
+            <a id="nav-install-evolution" class="side-nav-item" href="./piloto/" aria-label="Instalar Evolução" title="Instalar Evolução">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M12 6.5v7m-3-3 3 3 3-3M11 18h2"/></svg>
+                <span class="evo-nav-label">Instalar Evolução</span>
+            </a>
+        </div>
     </aside>
+    <script>
+        if (navigator.standalone === true) {
+            document.getElementById('nav-install-evolution').parentElement.hidden = true;
+        }
+    </script>
 
 
     <div id="app-layout" class="hidden flex-1 flex-col relative">
