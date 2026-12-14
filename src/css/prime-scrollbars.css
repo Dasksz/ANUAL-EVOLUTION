@@ -1,0 +1,46 @@
+/* Shared by the dashboard, its closing presentation and the management panel. */
+html[data-app^="evolution"] {
+    --evo-scroll-track: #050c19;
+    --evo-scroll-thumb: #e94356;
+    --evo-scroll-hover: #ff6475;
+    --evo-scroll-size: 4px;
+}
+
+@media not (forced-colors: active) {
+    /* Also covers dynamically rendered panels without an explicit scrollbar class. */
+    html[data-app^="evolution"],
+    html[data-app^="evolution"] * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--evo-scroll-thumb) var(--evo-scroll-track);
+    }
+
+    @supports selector(::-webkit-scrollbar) {
+        /* Blink/WebKit need auto so the explicitly sized pseudo-elements draw. */
+        html[data-app^="evolution"],
+        html[data-app^="evolution"] * {
+            scrollbar-width: auto;
+            scrollbar-color: auto;
+        }
+
+        html[data-app^="evolution"]::-webkit-scrollbar,
+        html[data-app^="evolution"] *::-webkit-scrollbar {
+            width: var(--evo-scroll-size);
+            height: var(--evo-scroll-size);
+        }
+        html[data-app^="evolution"]::-webkit-scrollbar-track,
+        html[data-app^="evolution"] *::-webkit-scrollbar-track,
+        html[data-app^="evolution"]::-webkit-scrollbar-corner,
+        html[data-app^="evolution"] *::-webkit-scrollbar-corner {
+            background: var(--evo-scroll-track);
+        }
+        html[data-app^="evolution"]::-webkit-scrollbar-thumb,
+        html[data-app^="evolution"] *::-webkit-scrollbar-thumb {
+            background: var(--evo-scroll-thumb);
+            border-radius: 999px;
+        }
+        html[data-app^="evolution"]::-webkit-scrollbar-thumb:hover,
+        html[data-app^="evolution"] *::-webkit-scrollbar-thumb:hover {
+            background: var(--evo-scroll-hover);
+        }
+    }
+}

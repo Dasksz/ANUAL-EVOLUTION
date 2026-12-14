@@ -4,21 +4,6 @@
     transition: transform 0.3s ease-in-out;
 }
 
-/* Custom Scrollbar for Dropdowns */
-.custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-    background: #151419; 
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #475569; 
-    border-radius: 3px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #64748b; 
-}
-
 /* Table Alignment */
 #monthly-summary-table th {
     background-color: transparent !important;

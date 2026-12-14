@@ -90,7 +90,7 @@ export function mountGoalMeetings(root = document) {
   style.textContent = `
     .gm-indicator{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;max-height:106px;position:relative}
     .gm-label{font-size:11px;letter-spacing:.04em;color:#94a3b8;font-weight:600}
-    .gm-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:36px;gap:8px;width:min(100%,280px);max-height:80px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#f9731660 transparent;padding:2px 4px;box-sizing:border-box;flex-shrink:0}\n    .gm-dates::-webkit-scrollbar{width:5px}\n    .gm-dates::-webkit-scrollbar-thumb{background:#f9731660;border-radius:6px}
+    .gm-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:36px;gap:8px;width:min(100%,280px);max-height:80px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:2px 4px;box-sizing:border-box;flex-shrink:0}
     .gm-date{display:flex;align-items:center;justify-content:center;white-space:nowrap;min-width:0;gap:7px;border:1px solid #f9731645;background:#f9731610;color:#fdba74;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
     .gm-date:hover,.gm-date[aria-expanded="true"]{border-color:#fb923c;background:#f9731626}
     .gm-date:focus-visible,.gm-close:focus-visible{outline:2px solid #fb923c;outline-offset:3px}

@@ -96,7 +96,7 @@
 .promoters-panel { min-width: 0; background: var(--promoters-surface); border: 1px solid var(--promoters-line); border-radius: .85rem; overflow: hidden; }
 .promoters-panel-heading { background: #0f0e13; border-bottom: 1px solid var(--promoters-line); padding: .65rem 1rem; }
 .promoters-table-note, .promoters-table-detail { color: var(--promoters-muted); font-size: .72rem; }
-.promoters-table-scroll { overflow-x: auto; scrollbar-color: #57536a #19171f; }
+.promoters-table-scroll { overflow-x: auto; }
 .promoters-table { width: 100%; text-align: left; border-collapse: collapse; font-size: .81rem; font-variant-numeric: tabular-nums; }
 .promoters-table th, .promoters-table td { padding: .58rem 1rem; border-bottom: 1px solid rgb(255 255 255 / .06); }
 .promoters-table thead th { color: var(--promoters-muted); text-transform: uppercase; font-weight: 600; letter-spacing: .04em; font-size: .68rem; white-space: nowrap; }

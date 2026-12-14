@@ -30,7 +30,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="src/css/styles.css?v=20261019-chart-header">
+    <link rel="stylesheet" href="src/css/styles.css?v=20261214-scrollbars">
     <link rel="stylesheet" href="src/css/nav.css">
     <link rel="icon" type="image/x-icon" href="favicon.ico">
 
@@ -158,13 +158,6 @@
                 padding-bottom: 0.25rem;
                 gap: 1rem;
             }
-            .top-nav-links::-webkit-scrollbar {
-                height: 4px;
-            }
-            .top-nav-links::-webkit-scrollbar-thumb {
-                background-color: rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
-            }
         }
 
         /* Novas classes de Login do App Promotores */
@@ -212,7 +205,8 @@
 
 
     <link rel="stylesheet" href="src/css/evolution-visual.css?v=20261211-faixas-azuis">
-    <link rel="stylesheet" href="src/css/navigation-rail.css?v=20261211-scrollbars">
+    <link rel="stylesheet" href="src/css/navigation-rail.css?v=20261214-scrollbars">
+    <link rel="stylesheet" href="src/css/prime-scrollbars.css?v=20261214-all-panels">
 </head>
 <body data-app="evolution" class="flex flex-col min-h-screen">
 
@@ -1451,7 +1445,7 @@
                             </div>
                             <p id="goals-chart-scope-notice" role="status" class="empty:hidden text-xs text-amber-300 px-3 py-2"></p>
                         <div id="goals-chart-legend" class="w-full flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-3 text-xs text-slate-400"></div>
-                            <div class="w-full overflow-x-auto pb-2" style="scrollbar-width: thin;">
+                            <div class="w-full overflow-x-auto pb-2">
                                 <div class="h-96 relative flex items-center justify-center" style="min-width: 1400px;">
                                     <div id="goals-chart-loading" class="absolute z-10 flex flex-col items-center justify-center bg-[#151419]/80 backdrop-blur-md/80 inset-0 hidden backdrop-blur-sm rounded-lg">
                                         <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mb-2"></div>
@@ -1481,7 +1475,7 @@
 
                         <!-- Table Container -->
                         <div id="goals-table-container" class="bg-[#151419]/80 backdrop-blur-md rounded-xl shadow-2xl border border-white/10 overflow-hidden relative">
-                            <div class="overflow-x-auto max-h-[75vh]" style="scrollbar-width: thin;">
+                            <div class="overflow-x-auto max-h-[75vh]">
                                 <table class="w-full whitespace-nowrap min-w-max border-collapse">
                                     <thead id="goals-table-head" class="sticky top-0 z-10 bg-[#151419]/80 backdrop-blur-md shadow-md">
                                         <!-- Header rows dynamically generated -->
@@ -1558,7 +1552,7 @@
                                         </div>
                                         
                                         <div class="bg-white/5 rounded-lg border border-white/10 overflow-hidden relative">
-                                            <div class="overflow-x-auto max-h-64" style="scrollbar-width: thin;">
+                                            <div class="overflow-x-auto max-h-64">
                                                 <table class="w-full text-left text-sm text-slate-400">
                                                     <thead class="text-xs text-slate-500 uppercase bg-[#151419]/80 backdrop-blur-md/50 sticky top-0 z-10">
                                                         <tr>
@@ -3352,7 +3346,7 @@
 
     <script type="module" src="src/js/app.js?v=20261214-expense-sync"></script>
     <script type="module" src="src/js/commercial-contacts.mjs?v=2"></script>
-    <script type="module" src="src/js/goal-meetings.mjs?v=20261008-5"></script>
+    <script type="module" src="src/js/goal-meetings.mjs?v=20261214-scrollbars"></script>
     <script type="module" src="src/js/management-entry.mjs?v=20261008-1"></script>
 
 
