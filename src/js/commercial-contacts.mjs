@@ -4,6 +4,7 @@
     let records = [];
     let currentType = 'promotor';
     let initialized = false;
+    let pendingSellerCount = 0;
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -34,6 +35,37 @@
         el.className = `min-h-6 mb-4 text-sm ${error ? 'text-red-400' : 'text-slate-400'}`;
     }
 
+    function setBadge(id, count) {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        const visible = String(window.userRole || '').trim().toLowerCase() === 'adm' && count > 0;
+        badge.classList.toggle('hidden', !visible);
+        badge.textContent = visible ? String(count > 99 ? '99+' : count) : '';
+        badge.setAttribute('aria-label', visible ? `${count} vendedores aguardando cadastro comercial` : '');
+        badge.title = visible ? `${count} vendedor(es) aguardando telefone comercial` : '';
+    }
+
+    async function refreshAdminBadge() {
+        const badgeIds = [
+            'profile-commercial-contacts-icon-badge', 'profile-commercial-contacts-menu-badge',
+            'user-menu-commercial-contacts-icon-badge', 'user-menu-commercial-contacts-menu-badge'
+        ];
+        if (String(window.userRole || '').trim().toLowerCase() !== 'adm') {
+            pendingSellerCount = 0;
+            badgeIds.forEach(id => setBadge(id, 0));
+            return 0;
+        }
+        try {
+            const result = await request({ action: 'pending_count' });
+            pendingSellerCount = Number(result?.pending_sellers || 0);
+            badgeIds.forEach(id => setBadge(id, pendingSellerCount));
+        } catch {
+            pendingSellerCount = 0;
+            badgeIds.forEach(id => setBadge(id, 0));
+        }
+        return pendingSellerCount;
+    }
+
     function render() {
         const root = document.querySelector('#commercial-contacts-view [data-cc-table]');
         if (!root) return;
@@ -60,13 +92,14 @@
         const isEvolution = document.body.dataset.app === 'evolution';
         const border = isEvolution ? 'border-white/10' : 'border-slate-800';
         const header = isEvolution ? 'bg-white/5 text-slate-300' : 'bg-slate-900 text-slate-300';
-        root.innerHTML = `<table class="w-full min-w-[820px] text-left text-sm"><thead class="${header}"><tr>
-            <th scope="col" class="px-4 py-3 font-semibold">Nome completo (RH)</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th>
+        root.innerHTML = `<table class="w-full min-w-[1050px] text-left text-sm"><thead class="${header}"><tr>
+            <th scope="col" class="px-4 py-3 font-semibold">Nome completo (RH)</th><th scope="col" class="px-4 py-3 font-semibold">Código</th><th scope="col" class="px-4 py-3 font-semibold">CPF</th><th scope="col" class="px-4 py-3 font-semibold">Filial</th><th scope="col" class="px-4 py-3 font-semibold">Supervisor</th>
             <th scope="col" class="px-4 py-3 font-semibold">Telefone comercial</th><th scope="col" class="px-4 py-3 font-semibold">Status</th><th scope="col" class="px-4 py-3 font-semibold">Ação</th>
         </tr></thead><tbody>${filtered.map((row) => {
             const encoded = encodeURIComponent(row.recipient_code);
             const status = !row.active ? '<span class="text-slate-500">Inativo</span>'
                 : !row.identity_verified ? '<span class="text-amber-400">Nome pendente</span>'
+                : row.recipient_type === 'vendedor' && !row.supervisor_code ? '<span class="text-amber-400">Supervisor pendente</span>'
                 : !row.commercial_phone ? '<span class="text-amber-400">WhatsApp pendente</span>'
                 : '<span class="text-emerald-400">Ativo</span>';
             const nameCell = row.recipient_type === 'promotor' && !isEvolution
@@ -74,7 +107,8 @@
                 : `<span class="text-white">${escapeHtml(row.recipient_name)}</span>`;
             return `<tr class="border-t ${border}" data-cc-row data-type="${escapeHtml(row.recipient_type)}" data-code="${escapeHtml(encoded)}">
                 <td class="px-4 py-3">${nameCell}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.recipient_code)}</td>
-                <td class="px-4 py-3 text-slate-400">${escapeHtml(row.branch_code || '—')}</td>
+                <td class="px-4 py-3 text-slate-400">${escapeHtml(row.cpf || '—')}</td><td class="px-4 py-3 text-slate-400">${escapeHtml(row.branch_code || '—')}</td>
+                <td class="px-4 py-3 text-slate-400">${escapeHtml(row.supervisor_name || row.supervisor_code || '—')}</td>
                 <td class="px-4 py-3"><input data-cc-phone type="tel" inputmode="tel" autocomplete="tel" aria-label="Telefone comercial de ${escapeHtml(row.recipient_name)}" placeholder="+5573999999999" value="${escapeHtml(row.commercial_phone || '')}" class="w-52 rounded-md border ${border} bg-black/20 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"></td>
                 <td class="px-4 py-3">${status}</td>
                 <td class="px-4 py-3 whitespace-nowrap"><button type="button" data-cc-save class="rounded-md bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-500">Salvar</button>
@@ -88,7 +122,9 @@
         try {
             records = await request({ action: 'list' }) || [];
             render();
-            setStatus(`${records.filter((row) => row.recipient_type === currentType).length} cadastro(s) nesta categoria.`);
+            const suffix = pendingSellerCount > 0 ? ` • ${pendingSellerCount} vendedor(es) aguardando telefone comercial.` : '';
+            setStatus(`${records.filter((row) => row.recipient_type === currentType).length} cadastro(s) nesta categoria.${suffix}`);
+            void refreshAdminBadge();
         } catch (error) {
             setStatus(error.message, true);
             const root = document.querySelector('#commercial-contacts-view [data-cc-table]');
@@ -99,6 +135,7 @@
     function init() {
         if (!initialized) {
             initialized = true;
+            void refreshAdminBadge();
             document.querySelector('#commercial-contacts-view [data-cc-refresh]')?.addEventListener('click', load);
             document.querySelector('#commercial-contacts-view [data-cc-search]')?.addEventListener('input', render);
             document.querySelectorAll('#commercial-contacts-view [data-cc-filter]').forEach((button) => {
@@ -139,4 +176,6 @@
     }
 
     window.initCommercialContacts = init;
+    window.refreshCommercialContactsBadge = refreshAdminBadge;
+    window.addEventListener('commercial-contacts-role-ready', () => void refreshAdminBadge());
 })();

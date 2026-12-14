@@ -250,6 +250,104 @@ async function syncSellerNames(admin: ReturnType<typeof createClient>) {
   }
 }
 
+async function syncMasterFromContacts(admin: ReturnType<typeof createClient>) {
+  const { data: contacts, error: contactsError } = await admin
+    .from('commercial_contacts')
+    .select('recipient_type, recipient_code, recipient_name, branch_code, supervisor_code, commercial_phone, active, identity_verified, source_name, created_at, updated_at');
+  if (contactsError) throw contactsError;
+
+  const sellerCodes = (contacts ?? [])
+    .filter(row => row.recipient_type === 'vendedor')
+    .map(row => String(row.recipient_code));
+  const sellersByCode = new Map<string, { cpf: string | null }>();
+  const existingMaster = new Map<string, Record<string, unknown>>();
+  const { data: currentMaster, error: masterError } = await admin.from('dim_colaboradores')
+    .select('recipient_type, recipient_code, cpf, manager_code, coordinator_code, supervisor_code');
+  if (masterError) throw masterError;
+  for (const row of currentMaster ?? []) existingMaster.set(`${row.recipient_type}:${row.recipient_code}`, row);
+  for (let offset = 0; offset < sellerCodes.length; offset += 200) {
+    const { data, error } = await admin.from('dim_vendedores')
+      .select('codigo, cpf')
+      .in('codigo', sellerCodes.slice(offset, offset + 200));
+    if (error) throw error;
+    for (const row of data ?? []) sellersByCode.set(String(row.codigo), { cpf: row.cpf ?? null });
+  }
+
+  for (const contact of contacts ?? []) {
+    const complete = Boolean(contact.active && contact.identity_verified && contact.commercial_phone);
+    const prior = existingMaster.get(`${contact.recipient_type}:${contact.recipient_code}`);
+    const sourceCpf = contact.recipient_type === 'vendedor' ? sellersByCode.get(String(contact.recipient_code))?.cpf : null;
+    const { error } = await admin.from('dim_colaboradores').upsert({
+      recipient_type: contact.recipient_type,
+      recipient_code: contact.recipient_code,
+      recipient_name: contact.recipient_name,
+      cpf: sourceCpf ?? prior?.cpf ?? null,
+      branch_code: contact.branch_code,
+      manager_code: prior?.manager_code ?? null,
+      coordinator_code: prior?.coordinator_code ?? null,
+      supervisor_code: contact.supervisor_code ?? null,
+      commercial_phone: contact.commercial_phone,
+      active: contact.active,
+      identity_verified: contact.identity_verified,
+      onboarding_status: complete ? 'completo' : 'pendente',
+      source_name: contact.source_name,
+      source_system: contact.recipient_type === 'promotor' ? 'promotores_hierarchy' : 'evolution_sales',
+      created_at: contact.created_at,
+      updated_at: contact.updated_at,
+    }, { onConflict: 'recipient_type,recipient_code' });
+    if (error) throw error;
+  }
+}
+
+async function syncActiveSellerContacts(admin: ReturnType<typeof createClient>) {
+  const { data: roster, error: rosterError } = await admin.rpc('get_current_month_seller_roster');
+  if (rosterError) throw rosterError;
+  const rows = (roster ?? []).filter((row: Record<string, unknown>) =>
+    /^\d+$/.test(String(row.recipient_code ?? ''))
+    && String(row.recipient_name ?? '').trim()
+  );
+  if (!rows.length) return;
+
+  const { data: contacts, error: contactsError } = await admin.from('commercial_contacts')
+    .select('recipient_code, recipient_name, branch_code, supervisor_code, commercial_phone, active, identity_verified, source_name')
+    .eq('recipient_type', 'vendedor');
+  if (contactsError) throw contactsError;
+  const byCode = new Map((contacts ?? []).map(row => [String(row.recipient_code), row]));
+
+  for (const seller of rows) {
+    const code = String(seller.recipient_code).trim();
+    const name = String(seller.recipient_name).trim();
+    const existing = byCode.get(code);
+    if (!existing) {
+      const { error } = await admin.from('commercial_contacts').upsert({
+        recipient_type: 'vendedor',
+        recipient_code: code,
+        recipient_name: name,
+        source_name: name,
+        branch_code: seller.branch_code ?? null,
+        supervisor_code: seller.supervisor_code ?? null,
+        commercial_phone: null,
+        active: true,
+        identity_verified: true,
+      }, { onConflict: 'recipient_type,recipient_code' });
+      if (error) throw error;
+      continue;
+    }
+
+    const branch = seller.branch_code ?? null;
+    const supervisor = seller.supervisor_code ?? null;
+    if (existing.branch_code !== branch || existing.supervisor_code !== supervisor) {
+      const { error } = await admin.from('commercial_contacts').update({
+        branch_code: branch,
+        supervisor_code: supervisor,
+        updated_at: new Date().toISOString(),
+      }).eq('recipient_type', 'vendedor').eq('recipient_code', code);
+      if (error) throw error;
+    }
+  }
+  await syncMasterFromContacts(admin);
+}
+
 function normalizePhone(value: unknown): string | null | undefined {
   if (value == null || String(value).trim() === '') return null;
   const raw = String(value).trim();
@@ -280,19 +378,57 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     if (body.action === 'list') {
+      await syncActiveSellerContacts(admin);
       if (actor.source === 'promotores') {
         await syncPromoterHierarchy(admin, token);
       } else {
         await syncPromotersFromRh(admin);
       }
       await syncSellerNames(admin);
+      await syncMasterFromContacts(admin);
       const { data, error } = await admin
         .from('commercial_contacts')
-        .select('id, recipient_type, recipient_code, recipient_name, source_name, identity_verified, branch_code, commercial_phone, active, created_at, updated_at')
+        .select('id, recipient_type, recipient_code, recipient_name, source_name, identity_verified, branch_code, supervisor_code, commercial_phone, active, created_at, updated_at')
         .order('recipient_type')
         .order('recipient_name');
       if (error) throw error;
-      return json({ data });
+      const { data: master, error: masterError } = await admin
+        .from('dim_colaboradores')
+        .select('recipient_type, recipient_code, cpf, manager_code, coordinator_code, supervisor_code, onboarding_status, source_system');
+      if (masterError) throw masterError;
+      const masterByKey = new Map((master ?? []).map(row => [`${row.recipient_type}:${row.recipient_code}`, row]));
+      const supervisorCodes = [...new Set((data ?? []).map(row => String(row.supervisor_code ?? '').trim()).filter(Boolean))];
+      const supervisorNames = new Map<string, string>();
+      if (supervisorCodes.length) {
+        const { data: supervisors, error: supervisorsError } = await admin.from('dim_supervisores')
+          .select('codigo, nome').in('codigo', supervisorCodes);
+        if (supervisorsError) throw supervisorsError;
+        for (const row of supervisors ?? []) supervisorNames.set(String(row.codigo), String(row.nome ?? ''));
+      }
+      return json({ data: (data ?? []).map(row => ({
+        ...row,
+        ...(masterByKey.get(`${row.recipient_type}:${row.recipient_code}`) ?? {}),
+        recipient_type: row.recipient_type,
+        recipient_code: row.recipient_code,
+        recipient_name: row.recipient_name,
+        commercial_phone: row.commercial_phone,
+        branch_code: row.branch_code,
+        supervisor_code: row.supervisor_code,
+        supervisor_name: supervisorNames.get(String(row.supervisor_code ?? '')) ?? null,
+      })) });
+    }
+
+    if (body.action === 'pending_count') {
+      await syncActiveSellerContacts(admin);
+      await syncSellerNames(admin);
+      await syncMasterFromContacts(admin);
+      const { count, error } = await admin.from('dim_colaboradores')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipient_type', 'vendedor')
+        .eq('active', true)
+        .eq('onboarding_status', 'pendente');
+      if (error) throw error;
+      return json({ data: { pending_sellers: count ?? 0 } });
     }
 
     if (body.action === 'save') {
@@ -309,7 +445,7 @@ Deno.serve(async (req: Request) => {
       await syncSellerNames(admin);
 
       const { data: current, error: currentError } = await admin.from('commercial_contacts')
-        .select('recipient_name, source_name, identity_verified, branch_code, active, updated_at')
+        .select('recipient_name, source_name, identity_verified, branch_code, supervisor_code, active, updated_at')
         .eq('recipient_type', type)
         .eq('recipient_code', code)
         .maybeSingle();
@@ -339,13 +475,16 @@ Deno.serve(async (req: Request) => {
         source_name: sourceName || null,
         identity_verified: identityVerified,
         branch_code: current.branch_code,
+        supervisor_code: current.supervisor_code,
         commercial_phone: phoneToSave,
         active: current.active,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'recipient_type,recipient_code' })
-        .select('id, recipient_type, recipient_code, recipient_name, source_name, identity_verified, branch_code, commercial_phone, active, created_at, updated_at')
+        .select('id, recipient_type, recipient_code, recipient_name, source_name, identity_verified, branch_code, supervisor_code, commercial_phone, active, created_at, updated_at')
         .single();
       if (error) throw error;
+
+      await syncMasterFromContacts(admin);
 
       if (type === 'promotor' && sourceName && identityVerified) {
         const { error: mapError } = await admin.from('commercial_contact_name_map').upsert({
@@ -371,9 +510,10 @@ Deno.serve(async (req: Request) => {
         .update({ active: body.active, updated_at: new Date().toISOString() })
         .eq('recipient_type', type)
         .eq('recipient_code', code)
-        .select('id, recipient_type, recipient_code, recipient_name, source_name, identity_verified, branch_code, commercial_phone, active, created_at, updated_at')
+        .select('id, recipient_type, recipient_code, recipient_name, source_name, identity_verified, branch_code, supervisor_code, commercial_phone, active, created_at, updated_at')
         .single();
       if (error) throw error;
+      await syncMasterFromContacts(admin);
       return json({ data });
     }
 
