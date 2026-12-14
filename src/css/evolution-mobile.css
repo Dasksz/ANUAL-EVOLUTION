@@ -1,0 +1,133 @@
+/* Mobile presentation only. Leave desktop sizing and data controls untouched. */
+.evo-mobile-only { display: none; }
+
+@media (max-width: 767px) {
+    body[data-app="evolution"] #main-content-scroll { padding: .5rem .5rem .9rem; }
+    #main-dashboard-view :is(#evo-mobile-chart-scroll,#evo-frequency-panels,#evo-frequency-panels > div,.evo-table-panel) {
+        min-inline-size: 0;
+        max-inline-size: 100%;
+    }
+    #main-dashboard-view .evo-hero {
+        min-height: 0;
+        margin-bottom: .6rem;
+        padding-block: .15rem .6rem;
+    }
+    #main-dashboard-view .evo-hero h1 { font-size: clamp(1.8rem, 7vw, 2.25rem); margin-block: .2rem; }
+    #main-dashboard-view .evo-hero-description { font-size: .79rem; }
+    #main-dashboard-view .evo-filters { padding: .7rem; margin-bottom: .85rem; }
+    #main-dashboard-header .evo-filters .evo-section-kicker { min-block-size: 44px; display: flex; align-items: center; margin-bottom: .35rem; }
+    #main-dashboard-header .evo-filter-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: end;
+        gap: .55rem;
+    }
+    #main-dashboard-header .evo-filter-grid > div { min-width: 0; }
+    #main-dashboard-header .evo-filter-grid > div:last-child { inset: .5rem .62rem auto auto; }
+    #main-dashboard-header #clear-filters-btn { width: 44px; height: 44px; }
+    #main-dashboard-header .evo-filters :is(select,button[aria-haspopup="listbox"]) {
+        min-height: 44px;
+        max-inline-size: 100%;
+        padding-inline: .5rem;
+        font-size: .86rem;
+    }
+    #main-dashboard-header .evo-filters [id$="-search"] {
+        width: 100%;
+        max-inline-size: 100%;
+        min-height: 41px;
+        font-size: 16px; /* Avoid input zoom on iPhone. */
+    }
+    #main-dashboard-header .evo-filters .filter-item-row { min-block-size: 44px; }
+    #main-dashboard-header .evo-filters [id$="-dropdown"]:not(.hidden) {
+        z-index: 1002;
+        width: var(--evo-mobile-dropdown-width, min(15rem, 66vw));
+        min-width: 0;
+        max-width: none;
+        max-height: min(49vh, 18rem);
+        overflow: auto;
+        overscroll-behavior: contain;
+        left: var(--evo-mobile-dropdown-left, 0px);
+        right: auto;
+        margin-top: .25rem;
+    }
+    #main-dashboard-header[data-evo-mobile-ready="true"]:not([data-evo-filters-open="true"]) [data-evo-extra-filter] { display: none; }
+    #main-dashboard-view .evo-mobile-only:not([hidden]) { display: block; }
+    #main-dashboard-view button.evo-mobile-only:not([hidden]) { display: flex; }
+    #main-dashboard-view .evo-mobile-action {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+        align-items: center;
+        gap: .32rem;
+        padding: .38rem .36rem;
+        border: 1px solid #507095;
+        border-radius: .55rem;
+        color: #f1f6ff;
+        background: #1b2f49;
+        font-size: .76rem;
+        font-weight: 700;
+    }
+    #main-dashboard-view .evo-mobile-action[aria-expanded="true"] { border-color: #eb5e70; }
+    #evo-mobile-filter-count:not([hidden]) { font-size: .68rem; padding: .07rem .26rem; background: #9c2940; border-radius: .8rem; }
+    #main-dashboard-view .evo-metric-heading { margin-block: .65rem .48rem; }
+    #main-dashboard-view .evo-kpi-grid { gap: .5rem; margin-bottom: .65rem; }
+    #main-dashboard-view .evo-kpi-grid .kpi-card { padding: .59rem; min-height: 93px; gap: .28rem; }
+    #main-dashboard-view .evo-kpi-grid .kpi-card .text-xl {
+        font-size: clamp(.98rem, 3.45vw, 1.28rem);
+        letter-spacing: -.025em;
+        overflow-wrap: normal;
+    }
+    #main-dashboard-view .evo-kpi-grid .kpi-card > div { flex-wrap: wrap; row-gap: .23rem; }
+    #main-dashboard-view .evo-kpi-grid:not(.evo-kpi-secondary) .kpi-card > div:first-child > span { display: none; }
+    #main-dashboard-view .evo-kpi-grid:not(.evo-kpi-secondary) .kpi-card:last-child { grid-column: 1 / -1; min-height: 0; }
+    #main-dashboard-view .evo-kpi-grid:not(.evo-kpi-secondary) .kpi-card:last-child {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: .5rem;
+    }
+    #main-dashboard-view .evo-kpi-grid:not(.evo-kpi-secondary) .kpi-card:last-child > div:first-child {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+    }
+    #main-dashboard-view .evo-kpi-grid:not(.evo-kpi-secondary) .kpi-card:last-child > div:nth-child(2) { margin-bottom: 0; }
+    #main-dashboard-view .evo-kpi-grid:not(.evo-kpi-secondary) .kpi-card:last-child > div:last-child { text-align: end; }
+    #main-dashboard-view .evo-kpi-grid .kpi-card :is([id^="kpi-var-"],span[id^="kpi-value-prev-"]) { font-size: .72rem; }
+    #main-dashboard-view #toggle-secondary-kpis-btn { min-height: 44px; }
+    #main-dashboard-view .evo-chart-panel { padding: .62rem; }
+    #main-dashboard-view .main-chart-header { gap: .42rem; margin-bottom: .5rem; }
+    #main-dashboard-view :is(#calendar-btn,#chart-toggle-btn) { min-height: 44px; }
+    #main-dashboard-view #calendar-btn { min-width: 44px; }
+    #main-dashboard-view .evo-mobile-hint { color: #c4d4ea; font-size: .72rem; margin-block: .35rem; }
+    #main-dashboard-view .evo-frequency-hint { padding: .35rem .65rem 0; font-weight: 700; }
+    #evo-mobile-chart-scroll {
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+    }
+    #main-dashboard-view #main-chartContainer {
+        min-width: 720px;
+        height: 292px;
+    }
+    #main-dashboard-view #evo-frequency-panels { gap: .75rem; }
+    #main-dashboard-view #frequency-table { min-inline-size: 550px; }
+    #main-dashboard-view #monthly-summary-table:not(.collapsed-table) { min-inline-size: 920px; }
+    #main-dashboard-view #monthly-summary-table:not(.collapsed-table) :is(th,td):first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: #182944;
+        box-shadow: 1px 0 var(--evo-edge);
+    }
+    #main-dashboard-view #evo-monthly-summary-scroll { overscroll-behavior-inline: contain; }
+    #main-dashboard-view #evo-monthly-summary-scroll[data-evo-mobile-collapsed="true"] { display: none; }
+    #main-dashboard-view #evo-mobile-summary-bar { margin-bottom: .65rem; }
+    #calendar-modal > div:nth-child(2) {
+        width: min(22rem, calc(100vw - 1rem));
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+        padding: .8rem;
+        overflow-y: auto;
+    }
+    #calendar-modal-content .grid > div { width: 100%; min-width: 0; min-height: 34px; }
+    #calendar-modal #close-calendar-modal-btn { min-height: 44px; }
+}

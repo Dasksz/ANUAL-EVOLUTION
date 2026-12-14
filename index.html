@@ -210,6 +210,8 @@
 
     <link rel="stylesheet" href="src/css/evolution-visual.css?v=20261211-faixas-azuis">
     <link rel="stylesheet" href="src/css/navigation-rail.css?v=20261214-install">
+    <link rel="stylesheet" href="src/css/evolution-mobile.css?v=20261214-mobile">
+    <script src="src/js/evolution-mobile.js?v=20261214-mobile" defer></script>
     <link rel="stylesheet" href="src/css/prime-scrollbars.css?v=20261214-all-panels">
 </head>
 <body data-app="evolution" class="flex flex-col min-h-screen">
@@ -578,7 +580,11 @@
                                 <div id="filial-filter-dropdown" class="hidden absolute z-[999] w-max min-w-full max-w-[320px] mt-2 bg-[#1a1920]/95 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl max-h-60 overflow-y-auto custom-scrollbar p-2"></div>
                             </div>
 
-                            <div class="relative">
+                            <button type="button" id="evo-mobile-filters-toggle" class="evo-mobile-only evo-mobile-action" hidden aria-expanded="false" aria-controls="evo-extra-cidade evo-extra-supervisor evo-extra-vendedor evo-extra-fornecedor evo-extra-categoria evo-extra-rede evo-extra-tipovenda">
+                                <span>Mais filtros</span><span id="evo-mobile-filter-count" hidden></span>
+                            </button>
+
+                            <div class="relative" id="evo-extra-cidade" data-evo-extra-filter>
                                 <label for="cidade-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Cidade</label>
                                 <button id="cidade-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todas</span>
@@ -590,7 +596,7 @@
                                 </div>
                             </div>
 
-                            <div class="relative">
+                            <div class="relative" id="evo-extra-supervisor" data-evo-extra-filter>
                                 <label for="supervisor-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Supervisor</label>
                                 <button id="supervisor-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todos</span>
@@ -599,7 +605,7 @@
                                 <div id="supervisor-filter-dropdown" class="hidden absolute z-[999] w-max min-w-full max-w-[320px] mt-2 bg-[#1a1920]/95 backdrop-blur-md border border-white/10 rounded-xl shadow-2xl max-h-60 overflow-y-auto custom-scrollbar p-2"></div>
                             </div>
 
-                            <div class="relative">
+                            <div class="relative" id="evo-extra-vendedor" data-evo-extra-filter>
                                 <label for="vendedor-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Vendedor</label>
                                 <button id="vendedor-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todos</span>
@@ -611,7 +617,7 @@
                                 </div>
                             </div>
 
-                            <div class="relative">
+                            <div class="relative" id="evo-extra-fornecedor" data-evo-extra-filter>
                                 <label for="fornecedor-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Fornecedor</label>
                                 <button id="fornecedor-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todos</span>
@@ -623,7 +629,7 @@
                                 </div>
                             </div>
 
-                            <div class="relative">
+                            <div class="relative" id="evo-extra-categoria" data-evo-extra-filter>
                                 <label for="categoria-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Categoria</label>
                                 <button id="categoria-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todas</span>
@@ -635,7 +641,7 @@
                                 </div>
                             </div>
 
-                            <div class="relative">
+                            <div class="relative" id="evo-extra-rede" data-evo-extra-filter>
                                 <label for="rede-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Rede</label>
                                 <button id="rede-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todas</span>
@@ -647,7 +653,7 @@
                                 </div>
                             </div>
 
-                            <div class="relative">
+                            <div class="relative" id="evo-extra-tipovenda" data-evo-extra-filter>
                                 <label for="tipovenda-filter-btn" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Tipo Venda</label>
                                 <button id="tipovenda-filter-btn" aria-haspopup="listbox" aria-expanded="false" class="w-full bg-[#151419]/80 backdrop-blur-md border border-white/10 text-slate-400 text-sm rounded-lg p-2 text-left flex justify-between items-center h-[38px] hover:bg-white/10 transition-colors focus:outline-none focus:ring-1 focus:ring-orange-500">
                                     <span class="truncate">Todos</span>
@@ -849,10 +855,17 @@
                             </div>
                             </div>
                             <p id="main-goals-notice" role="status" class="text-xs text-slate-400 text-center mb-3"></p>
-                            <div id="main-chartContainer" class="relative h-96"></div>
+                            <p id="evo-chart-swipe" class="evo-mobile-only evo-mobile-hint">Deslize para ver todos os meses <span aria-hidden="true">↔</span></p>
+                            <div id="evo-mobile-chart-scroll" data-evo-scroll-label="Gráfico mensal, rolagem horizontal">
+                                <div id="main-chartContainer" class="relative h-96"></div>
+                            </div>
                         </div>
 
-                        <div class="evo-table-panel overflow-x-auto mb-6">
+                        <div id="evo-mobile-summary-bar" class="evo-mobile-only">
+                            <button type="button" id="evo-mobile-summary-toggle" class="evo-mobile-action" hidden aria-expanded="false" aria-controls="monthly-summary-table">Ver resumo mensal</button>
+                            <p id="evo-mobile-summary-hint" class="evo-mobile-hint" hidden>Deslize para ver os meses <span aria-hidden="true">↔</span></p>
+                        </div>
+                        <div class="evo-table-panel overflow-x-auto mb-6" id="evo-monthly-summary-scroll" data-evo-scroll-label="Resumo mensal, rolagem horizontal">
                             <table id="monthly-summary-table" class="min-w-full text-xs text-white collapsed-table">
                                 <thead class="sticky-header"><tr></tr></thead>
                                 <tbody id="monthly-summary-table-body"></tbody>
@@ -860,10 +873,11 @@
                         </div>
 
                         <!-- Frequência & Chart Section -->
-                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-4">
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-4" id="evo-frequency-panels">
                             <!-- Table Container (2/3 width on large screens) -->
                             <div class="lg:col-span-2 bg-[#151419] rounded-lg border border-white/10 shadow-sm flex flex-col">
-                                <div class="overflow-x-auto custom-scrollbar flex-1 p-2" style="max-height: 400px;">
+                                <p class="evo-mobile-only evo-mobile-hint evo-frequency-hint">Diretoria e frequência <span aria-hidden="true">· ↔</span></p>
+                                <div class="overflow-x-auto custom-scrollbar flex-1 p-2" style="max-height: 400px;" id="evo-frequency-scroll" data-evo-scroll-label="Tabela de frequência, rolagem horizontal">
                                     <table id="frequency-table" class="min-w-full text-xs text-left text-white">
                                         <thead class="sticky-header">
                                             <tr>
