@@ -66,6 +66,7 @@ export async function handleIdentity(body: Record<string, any>, admin: Admin, to
   }
   if (!['promotor','vendedor'].includes(type) || !/^[A-Za-z0-9_-]{1,64}$/.test(code)) throw new IdentityError('Informe um código válido.');
   const involves = clean(body.involves) || null, target = clean(body.target_code) || null;
+  if (body.no_involves === true && involves) throw new IdentityError('Desmarque Não usa Involves para informar um código.');
   if (body.action === 'identity_preview') {
     const record = await current(admin, type, code);
     const { data: matches, error } = await admin.from('dim_colaboradores').select('recipient_code,recipient_name,involves_code')
@@ -119,6 +120,7 @@ export async function handleIdentity(body: Record<string, any>, admin: Admin, to
       throw new IdentityError('Informe gerente e coordenador.');
     }
     payload = { ...payload, cpf, name: person.name, source_name: sourceName, phone: phone ? `+${phone}` : null,
+      no_involves: body.no_involves === true,
       branch: clean(body.branch) || branch, involves, supervisor_code: type === 'vendedor' ? supervisor : null,
       manager_code: type === 'promotor' ? clean(body.manager_code) : null, manager_name: type === 'promotor' ? clean(body.manager_name) : null,
       coordinator_code: type === 'promotor' ? clean(body.coordinator_code) : null, coordinator_name: type === 'promotor' ? clean(body.coordinator_name) : null,

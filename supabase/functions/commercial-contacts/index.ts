@@ -285,7 +285,7 @@ async function syncMasterFromContacts(admin: ReturnType<typeof createClient>) {
   const sellersByCode = new Map<string, { cpf: string | null }>();
   const existingMaster = new Map<string, Record<string, unknown>>();
   const { data: currentMaster, error: masterError } = await admin.from('dim_colaboradores')
-    .select('recipient_type, recipient_code, cpf, manager_code, manager_name, coordinator_code, coordinator_name, supervisor_code, involves_code, managed_identity');
+    .select('recipient_type, recipient_code, cpf, manager_code, manager_name, coordinator_code, coordinator_name, supervisor_code, involves_code, uses_involves, managed_identity');
   if (masterError) throw masterError;
   for (const row of currentMaster ?? []) existingMaster.set(`${row.recipient_type}:${row.recipient_code}`, row);
   for (let offset = 0; offset < sellerCodes.length; offset += 200) {
@@ -343,7 +343,7 @@ async function syncMasterFromContacts(admin: ReturnType<typeof createClient>) {
       active: contact.active,
       identity_verified: contact.identity_verified,
       onboarding_status: contact.active && contact.identity_verified && contact.commercial_phone
-        && (contact.recipient_type !== 'vendedor' || prior?.involves_code) ? 'completo' : 'pendente',
+        && (prior?.uses_involves === false || prior?.involves_code) ? 'completo' : 'pendente',
       source_name: contact.source_name,
       source_system: contact.recipient_type === 'promotor' ? 'promotores_hierarchy' : 'evolution_sales',
       created_at: contact.created_at,
@@ -464,7 +464,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       const { data: master, error: masterError } = await admin
         .from('dim_colaboradores')
-        .select('recipient_type, recipient_code, cpf, manager_code, manager_name, coordinator_code, coordinator_name, supervisor_code, involves_code, managed_identity, onboarding_status, source_system, updated_at');
+        .select('recipient_type, recipient_code, cpf, manager_code, manager_name, coordinator_code, coordinator_name, supervisor_code, involves_code, uses_involves, managed_identity, onboarding_status, source_system, updated_at');
       if (masterError) throw masterError;
       const masterByKey = new Map((master ?? []).map(row => [`${row.recipient_type}:${row.recipient_code}`, row]));
       const supervisorCodes = [...new Set((data ?? []).map(row => String(row.supervisor_code ?? '').trim()).filter(Boolean))];
@@ -494,11 +494,10 @@ Deno.serve(async (req: Request) => {
       await syncMasterFromContacts(admin);
       const { count, error } = await admin.from('dim_colaboradores')
         .select('id', { count: 'exact', head: true })
-        .eq('recipient_type', 'vendedor')
         .eq('active', true)
         .eq('onboarding_status', 'pendente');
       if (error) throw error;
-      return json({ data: { pending_sellers: count ?? 0 } });
+      return json({ data: { pending_total: count ?? 0 } });
     }
 
     if (body.action === 'save') {

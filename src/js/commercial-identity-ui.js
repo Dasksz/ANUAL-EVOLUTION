@@ -4,6 +4,22 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const digits = v => String(v ?? '').replace(/\D/g, '');
   let rows = [], type = 'promotor', initialized = false, badgeBusy = false;
+  const sorting = { promotor: { key: '', direction: 1 }, vendedor: { key: '', direction: 1 } };
+  const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+  const statusLabel = r => !r.active ? 'Inativo' : r.onboarding_status === 'completo' ? 'Ativo' : 'Pendente';
+  const involvesLabel = r => r.uses_involves === false ? 'Não usa Involves' : r.involves_code || 'Sem registro';
+  function columns() {
+    return [ ['recipient_name','Nome completo (RH)'], ['recipient_code','Código'], ['cpf','CPF'], ['branch_code','Filial'],
+      ...(type === 'promotor' ? [['manager_name','Gerente'],['coordinator_name','Coordenador']] : [['supervisor_name','Supervisor']]),
+      ['involves_code','Código Involves'], ['commercial_phone','Telefone comercial'], ['status','Status'], ['action','Ação'] ];
+  }
+  function sortValue(r, key) {
+    if (key === 'status') return statusLabel(r);
+    if (key === 'involves_code') return involvesLabel(r);
+    if (key === 'supervisor_name') return r.supervisor_name || r.supervisor_code || '';
+    if (key === 'action') return 'Editar';
+    return r[key] ?? '';
+  }
   async function request(body) {
     const { data: { session }, error } = await window.supabaseClient.auth.getSession();
     if (error || !session?.access_token) throw new Error('Entre novamente no sistema.');
@@ -21,7 +37,7 @@
     if (String(window.userRole || '').toLowerCase() !== 'adm' || badgeBusy) return;
     badgeBusy = true;
     try {
-      const count = Number((await request({ action: 'pending_count' }))?.pending_sellers || 0);
+      const count = Number((await request({ action: 'pending_count' }))?.pending_total || 0);
       for (const id of ['profile-commercial-contacts-icon-badge','profile-commercial-contacts-menu-badge','user-menu-commercial-contacts-icon-badge','user-menu-commercial-contacts-menu-badge']) {
         const el = document.getElementById(id);
         if (el) { el.textContent = count > 99 ? '99+' : String(count); el.classList.toggle('hidden', !count); }
@@ -33,17 +49,23 @@
     const table = root()?.querySelector('[data-cc-table]'); if (!table) return;
     const search = (root().querySelector('[data-cc-search]')?.value || '').toLocaleLowerCase('pt-BR');
     const filtered = rows.filter(r => r.recipient_type === type && [r.recipient_name,r.recipient_code,r.involves_code,r.cpf].join(' ').toLocaleLowerCase('pt-BR').includes(search));
+    const order = sorting[type];
+    if (order.key) filtered.sort((a,b) => {
+      const x = String(sortValue(a,order.key)).trim(), y = String(sortValue(b,order.key)).trim();
+      if (!x || !y) return x ? -1 : y ? 1 : 0;
+      return collator.compare(x,y) * order.direction;
+    });
     root().querySelectorAll('[data-cc-filter]').forEach(b => {
       const active = b.dataset.ccFilter === type; b.setAttribute('aria-selected', String(active));
       b.classList.toggle('bg-orange-600', active); b.classList.toggle('text-white', active);
     });
     table.innerHTML = `<table class="w-full min-w-[1250px] text-left text-sm"><thead class="bg-slate-800 text-slate-300"><tr>
-      ${['Nome completo (RH)','Código','CPF','Filial',...(type === 'promotor' ? ['Gerente','Coordenador'] : ['Supervisor']),'Código Involves','Telefone comercial','Status','Ação'].map(h => `<th class="px-4 py-3">${h}</th>`).join('')}</tr></thead><tbody>
+      ${columns().map(([key,label]) => { const active = order.key === key; return `<th scope="col" aria-sort="${active ? order.direction === 1 ? 'ascending' : 'descending' : 'none'}" class="px-4 py-3"><button type="button" data-sort-key="${key}" class="inline-flex items-center gap-2 whitespace-nowrap" title="Ordenar por ${esc(label)}">${esc(label)} <span aria-hidden="true">${active ? order.direction === 1 ? '↑' : '↓' : '↕'}</span></button></th>`; }).join('')}</tr></thead><tbody>
       ${filtered.map(r => `<tr class="border-t border-slate-700 text-slate-300"><td class="px-4 py-3 text-white">${esc(r.recipient_name)}</td><td class="px-4 py-3">${esc(r.recipient_code)}</td>
         <td class="px-4 py-3">${esc(r.cpf || 'Pendente')}</td><td class="px-4 py-3">${esc(r.branch_code || '—')}</td>
         ${type === 'promotor' ? `<td class="px-4 py-3">${esc(r.manager_name || '—')}</td><td class="px-4 py-3">${esc(r.coordinator_name || '—')}</td>` : `<td class="px-4 py-3">${esc(r.supervisor_name || r.supervisor_code || '—')}</td>`}
-        <td class="px-4 py-3">${esc(r.involves_code || 'Pendente')}</td><td class="px-4 py-3">${esc(r.commercial_phone || 'Pendente')}</td>
-        <td class="px-4 py-3 ${r.onboarding_status === 'completo' ? 'text-emerald-400' : 'text-amber-400'}">${!r.active ? 'Inativo' : r.onboarding_status === 'completo' ? 'Ativo' : 'Pendente'}</td>
+        <td class="px-4 py-3">${esc(involvesLabel(r))}</td><td class="px-4 py-3">${esc(r.commercial_phone || 'Pendente')}</td>
+      <td class="px-4 py-3 ${r.onboarding_status === 'completo' ? 'text-emerald-400' : 'text-amber-400'}">${statusLabel(r)}</td>
         <td class="px-4 py-3"><button type="button" data-edit-code="${esc(r.recipient_code)}" class="rounded bg-orange-600 px-3 py-2 text-white">Editar</button></td></tr>`).join('') || '<tr><td class="p-5" colspan="10">Nenhum cadastro encontrado.</td></tr>'}</tbody></table>`;
   }
   async function load() {
@@ -79,7 +101,8 @@
       <label class="ci-label">Nome no RH<input class="ci-field" name="name" value="${esc(record?.recipient_name || '')}" readonly></label>
       ${field('Filial','branch',record?.branch_code || '')}
       ${selectedType === 'promotor' ? field('Código do gerente','manager_code',record?.manager_code || '', 'required') + field('Nome do gerente','manager_name',record?.manager_name || '', 'required') + field('Código do coordenador','coordinator_code',record?.coordinator_code || '', 'required') + field('Nome do coordenador','coordinator_name',record?.coordinator_name || '', 'required') : `<p class="ci-label">Supervisor ${esc(record?.supervisor_name || record?.supervisor_code || 'definido pelas vendas')}</p>`}
-      ${field('Código Involves (opcional)','involves',record?.involves_code || '')}
+      ${field('Código Involves','involves',record?.involves_code || '')}
+      <label class="ci-label" style="margin-bottom:12px"><input type="checkbox" name="no_involves" ${record?.uses_involves === false ? 'checked' : ''}> Não usa Involves</label>
       ${field('WhatsApp comercial','phone',record?.commercial_phone || '', 'type="tel"')}
       </div><div class="ci-msg" data-msg role="status"></div><div data-review></div>
       <div class="ci-actions"><button class="ci-btn ci-primary" type="submit">Conferir e salvar</button><button class="ci-btn" type="button" data-close>Cancelar</button>
@@ -94,9 +117,12 @@
         form.elements.name.value = person.name; resolvedCpf = cpf; msg.textContent = ''; return true;
       } catch (e) { form.elements.name.value = ''; resolvedCpf = ''; msg.textContent = e.message; return false; }
     }
+    const noInvolves = form.elements.no_involves, involvesField = form.elements.involves;
+    function updateInvolvesChoice() { involvesField.disabled = noInvolves.checked; if (noInvolves.checked) involvesField.value = ''; }
+    noInvolves.addEventListener('change', updateInvolvesChoice); updateInvolvesChoice();
     form.elements.cpf.addEventListener('input', () => {
       resolvedCpf = ''; form.elements.name.value = ''; review.innerHTML = '';
-      if (record && digits(get('cpf')) !== digits(record.cpf)) { form.elements.phone.value = ''; form.elements.involves.value = ''; }
+      if (record && digits(get('cpf')) !== digits(record.cpf)) { form.elements.phone.value = ''; form.elements.involves.value = ''; noInvolves.checked = false; updateInvolvesChoice(); }
     });
     form.addEventListener('input', () => { review.innerHTML = ''; });
     form.elements.cpf.addEventListener('blur', () => { if (digits(get('cpf')).length === 11) void lookup(); });
@@ -124,14 +150,14 @@
         msg.textContent = 'Confira os dados antes de confirmar.';
         const carryOption = review.querySelector('[data-carry]');
         if (carryOption) carryOption.onchange = () => {
-          if (carryOption.checked) { form.elements.involves.value = existing?.involves_code || preview.remote_impact.current_involves; form.requestSubmit(); }
+          if (carryOption.checked) { noInvolves.checked = false; updateInvolvesChoice(); form.elements.involves.value = existing?.involves_code || preview.remote_impact.current_involves; form.requestSubmit(); }
         };
         review.querySelector('[data-final]').onclick = async () => {
           if (needsConfirm && !review.querySelector('[data-confirm]')?.checked) { msg.textContent = 'Confirme a substituição para continuar.'; return; }
           const final = review.querySelector('[data-final]'); final.disabled = true;
           try {
             const chosenInvolves = get('involves');
-            await request({ action: 'identity_save', type: selectedType, code, cpf: get('cpf'), phone: get('phone'), branch: get('branch'), involves: chosenInvolves,
+            await request({ action: 'identity_save', type: selectedType, code, cpf: get('cpf'), phone: get('phone'), branch: get('branch'), involves: chosenInvolves, no_involves: noInvolves.checked,
               manager_code: get('manager_code'), manager_name: get('manager_name'), coordinator_code: get('coordinator_code'), coordinator_name: get('coordinator_name'),
               expected_updated_at: existing?.updated_at, replace_code: replacement, transfer_from: local.map(x => x.code), remote_owners: remote });
             d.close(); await load(); if (onSaved) onSaved(code);
@@ -183,7 +209,12 @@
         try { await request({ action: b.dataset.retry ? 'identity_retry' : 'identity_cancel', operation_id: id }); await load(); } catch (error) { status(error.message, true); } };
       view.querySelector('[data-cc-search]')?.addEventListener('input', render);
       view.querySelectorAll('[data-cc-filter]').forEach(b => b.onclick = () => { type = b.dataset.ccFilter; render(); status(`${rows.filter(r => r.recipient_type === type).length} cadastro(s) nesta categoria.`); });
-      view.querySelector('[data-cc-table]')?.addEventListener('click', e => { const b = e.target.closest('[data-edit-code]'); if (b) { const r = rows.find(x => x.recipient_type === type && x.recipient_code === b.dataset.editCode); if (r) edit(r); } });
+      view.querySelector('[data-cc-table]')?.addEventListener('click', e => {
+        const sort = e.target.closest('[data-sort-key]');
+        if (sort) { const order = sorting[type], key = sort.dataset.sortKey; order.direction = order.key === key ? -order.direction : 1; order.key = key; render(); return; }
+        const b = e.target.closest('[data-edit-code]');
+        if (b) { const r = rows.find(x => x.recipient_type === type && x.recipient_code === b.dataset.editCode); if (r) edit(r); }
+      });
     }
     void load();
   }
