@@ -1,0 +1,69 @@
+/* The commercial directory uses the available content width. */
+#dashboard-container:has(#commercial-contacts-view:not(.hidden)) {
+  width: 100%; max-width: none; min-width: 0;
+}
+#commercial-contacts-view {
+  width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+  padding: 1rem clamp(.75rem, 2vw, 2rem);
+}
+#commercial-contacts-view [data-cc-table] {
+  container-type: inline-size; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto;
+}
+#commercial-contacts-view .cc-responsive-table {
+  width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0;
+}
+#commercial-contacts-view .cc-responsive-table :is(th, td) {
+  padding: .7rem .55rem; vertical-align: middle;
+}
+#commercial-contacts-view .cc-responsive-table :is([data-field="recipient_code"],[data-field="cpf"],[data-field="commercial_phone"],[data-field="status"],[data-field="action"]) {
+  white-space: nowrap;
+}
+#commercial-contacts-view .cc-responsive-table :is(th:last-child, td:last-child) {
+  position: sticky; right: 0; z-index: 1; background: #182638;
+  box-shadow: -5px 0 8px -7px #000;
+}
+#commercial-contacts-view .cc-responsive-table th:last-child { background: #1e293b; }
+#commercial-contacts-view .cc-compact-sort { display: none; }
+
+@container (max-width: 1120px) {
+  #commercial-contacts-view [data-cc-table] { overflow: visible; }
+  #commercial-contacts-view .cc-compact-sort {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .6rem;
+    padding: .8rem; border-bottom: 1px solid #334155; color: #cbd5e1;
+  }
+  #commercial-contacts-view .cc-compact-sort label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  #commercial-contacts-view .cc-compact-sort :is(select,button) {
+    max-width: 100%; border: 1px solid #40516a; border-radius: .5rem;
+    padding: .4rem .65rem; background: #142033; color: #e2e8f0;
+  }
+  #commercial-contacts-view .cc-compact-sort button:disabled { opacity: .55; }
+  #commercial-contacts-view .cc-responsive-table,
+  #commercial-contacts-view .cc-responsive-table tbody { display: block; width: 100%; }
+  #commercial-contacts-view .cc-responsive-table thead { display: none; }
+  #commercial-contacts-view .cc-responsive-table tbody {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: .75rem; padding: .75rem;
+  }
+  #commercial-contacts-view .cc-responsive-table tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start;
+    border: 1px solid #334155; border-radius: .75rem; background: #142033;
+    padding: .65rem; gap: .4rem .7rem; min-width: 0;
+  }
+  #commercial-contacts-view .cc-responsive-table td {
+    display: block; padding: .15rem; min-width: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  #commercial-contacts-view .cc-responsive-table td::before {
+    content: attr(data-label); display: block; margin-bottom: .15rem;
+    color: #94a3b8; font-size: .75rem; font-weight: 500;
+  }
+  #commercial-contacts-view .cc-responsive-table td[data-field="recipient_name"] {
+    grid-column: 1 / -1; font-size: 1rem; font-weight: 700;
+    border-bottom: 1px solid #334155; padding-bottom: .5rem;
+  }
+  #commercial-contacts-view .cc-responsive-table td[data-field="action"] {
+    position: static; grid-column: 1 / -1; background: transparent; box-shadow: none;
+    padding-top: .4rem;
+  }
+  #commercial-contacts-view .cc-responsive-table td[data-field="action"]::before { display: none; }
+  #commercial-contacts-view .cc-responsive-table .cc-empty { display: block; }
+}

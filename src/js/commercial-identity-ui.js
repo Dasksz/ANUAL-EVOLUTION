@@ -20,6 +20,12 @@
     if (key === 'action') return 'Editar';
     return r[key] ?? '';
   }
+  function displayValue(r, key) {
+    if (key === 'status') return statusLabel(r);
+    if (key === 'involves_code') return involvesLabel(r);
+    if (key === 'supervisor_name') return r.supervisor_name || r.supervisor_code || '—';
+    return r[key] || (key === 'cpf' || key === 'commercial_phone' ? 'Pendente' : '—');
+  }
   async function request(body) {
     const { data: { session }, error } = await window.supabaseClient.auth.getSession();
     if (error || !session?.access_token) throw new Error('Entre novamente no sistema.');
@@ -59,14 +65,11 @@
       const active = b.dataset.ccFilter === type; b.setAttribute('aria-selected', String(active));
       b.classList.toggle('bg-orange-600', active); b.classList.toggle('text-white', active);
     });
-    table.innerHTML = `<table class="w-full min-w-[1250px] text-left text-sm"><thead class="bg-slate-800 text-slate-300"><tr>
-      ${columns().map(([key,label]) => { const active = order.key === key; return `<th scope="col" aria-sort="${active ? order.direction === 1 ? 'ascending' : 'descending' : 'none'}" class="px-4 py-3"><button type="button" data-sort-key="${key}" class="inline-flex items-center gap-2 whitespace-nowrap" title="Ordenar por ${esc(label)}">${esc(label)} <span aria-hidden="true">${active ? order.direction === 1 ? '↑' : '↓' : '↕'}</span></button></th>`; }).join('')}</tr></thead><tbody>
-      ${filtered.map(r => `<tr class="border-t border-slate-700 text-slate-300"><td class="px-4 py-3 text-white">${esc(r.recipient_name)}</td><td class="px-4 py-3">${esc(r.recipient_code)}</td>
-        <td class="px-4 py-3">${esc(r.cpf || 'Pendente')}</td><td class="px-4 py-3">${esc(r.branch_code || '—')}</td>
-        ${type === 'promotor' ? `<td class="px-4 py-3">${esc(r.manager_name || '—')}</td><td class="px-4 py-3">${esc(r.coordinator_name || '—')}</td>` : `<td class="px-4 py-3">${esc(r.supervisor_name || r.supervisor_code || '—')}</td>`}
-        <td class="px-4 py-3">${esc(involvesLabel(r))}</td><td class="px-4 py-3">${esc(r.commercial_phone || 'Pendente')}</td>
-      <td class="px-4 py-3 ${r.onboarding_status === 'completo' ? 'text-emerald-400' : 'text-amber-400'}">${statusLabel(r)}</td>
-        <td class="px-4 py-3"><button type="button" data-edit-code="${esc(r.recipient_code)}" class="rounded bg-orange-600 px-3 py-2 text-white">Editar</button></td></tr>`).join('') || '<tr><td class="p-5" colspan="10">Nenhum cadastro encontrado.</td></tr>'}</tbody></table>`;
+    const cols = columns();
+    table.innerHTML = `<div class="cc-compact-sort"><label>Ordenar por <select data-compact-sort aria-label="Ordenar por coluna"><option value="">Selecione uma coluna</option>${cols.map(([key,label]) => `<option value="${key}" ${order.key === key ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label><button type="button" data-sort-direction ${order.key ? '' : 'disabled'}>${order.direction === 1 ? '↑ Crescente' : '↓ Decrescente'}</button></div>
+      <table class="cc-responsive-table w-full text-left text-sm"><thead class="bg-slate-800 text-slate-300"><tr>
+      ${cols.map(([key,label]) => { const active = order.key === key; return `<th scope="col" aria-sort="${active ? order.direction === 1 ? 'ascending' : 'descending' : 'none'}" class="px-4 py-3"><button type="button" data-sort-key="${key}" class="inline-flex items-center gap-2 whitespace-nowrap" title="Ordenar por ${esc(label)}">${esc(label)} <span aria-hidden="true">${active ? order.direction === 1 ? '↑' : '↓' : '↕'}</span></button></th>`; }).join('')}</tr></thead><tbody>
+      ${filtered.map(r => `<tr class="border-t border-slate-700 text-slate-300">${cols.map(([key,label]) => `<td data-field="${key}" data-label="${esc(label)}" class="px-4 py-3 ${key === 'recipient_name' ? 'text-white' : key === 'status' ? r.onboarding_status === 'completo' ? 'text-emerald-400' : 'text-amber-400' : ''}">${key === 'action' ? `<button type="button" data-edit-code="${esc(r.recipient_code)}" class="rounded bg-orange-600 px-3 py-2 text-white">Editar</button>` : esc(displayValue(r,key))}</td>`).join('')}</tr>`).join('') || `<tr class="cc-empty"><td class="p-5" colspan="${cols.length}">Nenhum cadastro encontrado.</td></tr>`}</tbody></table>`;
   }
   async function load() {
     status('Carregando cadastros…');
@@ -210,10 +213,15 @@
       view.querySelector('[data-cc-search]')?.addEventListener('input', render);
       view.querySelectorAll('[data-cc-filter]').forEach(b => b.onclick = () => { type = b.dataset.ccFilter; render(); status(`${rows.filter(r => r.recipient_type === type).length} cadastro(s) nesta categoria.`); });
       view.querySelector('[data-cc-table]')?.addEventListener('click', e => {
+        if (e.target.closest('[data-sort-direction]')) { sorting[type].direction *= -1; render(); view.querySelector('[data-sort-direction]')?.focus(); return; }
         const sort = e.target.closest('[data-sort-key]');
-        if (sort) { const order = sorting[type], key = sort.dataset.sortKey; order.direction = order.key === key ? -order.direction : 1; order.key = key; render(); return; }
+        if (sort) { const order = sorting[type], key = sort.dataset.sortKey; order.direction = order.key === key ? -order.direction : 1; order.key = key; render(); view.querySelector(`[data-sort-key="${key}"]`)?.focus(); return; }
         const b = e.target.closest('[data-edit-code]');
         if (b) { const r = rows.find(x => x.recipient_type === type && x.recipient_code === b.dataset.editCode); if (r) edit(r); }
+      });
+      view.querySelector('[data-cc-table]')?.addEventListener('change', e => {
+        if (!e.target.matches('[data-compact-sort]')) return;
+        sorting[type] = { key: e.target.value, direction: 1 }; render(); view.querySelector('[data-compact-sort]')?.focus();
       });
     }
     void load();
