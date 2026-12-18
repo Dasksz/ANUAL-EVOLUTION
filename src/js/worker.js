@@ -895,6 +895,66 @@ function processLojaPerfeita(filesData, clientCnpjMap, clientsToInsert) {
   return { data: finalData, uniqueCount: uniqueClientsFound.size };
 }
 
+// Import the headerless PC report by physical column, without emitting other fields.
+function readRouteWorksheet(workbook, xlsx) {
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet?.['!ref']) throw new Error('Roteirização: a primeira aba está vazia.');
+  const range = xlsx.utils.decode_range(sheet['!ref']);
+  if (range.e.c < 11 || range.e.r - range.s.r + 1 > 50000) {
+    throw new Error('Roteirização: esperado o relatório de 12 colunas, com até 50 mil linhas.');
+  }
+  const code = value => {
+    const s = String(value ?? '').trim();
+    if (!/^\d+(?:[.,]0+)?$/.test(s)) return null;
+    const n = Number(s.replace(',', '.'));
+    return Number.isSafeInteger(n) && n > 0 && n <= 999999999999999 ? String(n) : null;
+  };
+  const frequencies = new Map([['1','Q1'],['2','Q2'],['3','SEMANAL']]);
+  const weekdays = new Set(['SEGUNDA','TERCA','QUARTA','QUINTA','SEXTA','SABADO','DOMINGO']);
+  const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
+  const dateValue = value => {
+    let y,m,d;
+    if (typeof value === 'number') {
+      const parts = xlsx.SSF.parse_date_code(value, { date1904 });
+      if (!parts) return null;
+      ({y,m,d}=parts);
+    } else {
+      const s=String(value ?? '').trim();
+      const br=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (br) { d=Number(br[1]); m=Number(br[2]); y=Number(br[3]); }
+      else if (iso) { y=Number(iso[1]); m=Number(iso[2]); d=Number(iso[3]); }
+      else return null;
+    }
+    const dt = new Date(Date.UTC(y,m-1,d));
+    return y>=1900 && y<=9999 && dt.getUTCFullYear()===y && dt.getUTCMonth()===m-1 && dt.getUTCDate()===d
+      ? dt.toISOString().slice(0,10) : null;
+  };
+  const result=[];
+  for (let r=range.s.r; r<=range.e.r; r++) {
+    const [b,c,d,h,j,l] = [1,2,3,7,9,11].map(col=>sheet[xlsx.utils.encode_cell({r,c:col})]?.v);
+    if ([b,c,d,h,j,l].every(v=>v==null || String(v).trim()==='')) continue;
+    const seller_code=code(b), client_code=code(c), client_name=String(d ?? '').trim();
+    const frequency=frequencies.get(code(h));
+    const weekday=String(j ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[-\s]+FEIRA$/,'');
+    const next_visit_date=dateValue(l);
+    const invalid = !seller_code ? 'B (cód. RCA)' : !client_code ? 'C (cód. cliente)' :
+      !client_name || client_name.length>300 ? 'D (nome do cliente)' :
+      !frequency ? 'H (frequência 1, 2 ou 3)' : !weekdays.has(weekday) ? 'J (dia da semana)' :
+      !next_visit_date ? 'L (data da próxima visita)' : '';
+    if (invalid) throw new Error('Roteirização: linha ' + (r+1) + ', coluna ' + invalid + ' inválida.');
+    result.push({seller_code,client_code,client_name,frequency,weekday,next_visit_date});
+  }
+  if (!result.length) throw new Error('Roteirização: nenhuma rota válida encontrada.');
+  return result;
+}
+
+async function readRouteUpload(file) {
+  if (!/\.xlsx?$/i.test(file.name)) throw new Error('Roteirização: selecione um arquivo .xls ou .xlsx.');
+  const workbook=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array',cellDates:false});
+  return readRouteWorksheet(workbook,XLSX);
+}
+
 if (typeof self !== "undefined") {
   self.onmessage = async (event) => {
     // Removed credential requirements since worker no longer interacts with Supabase
@@ -903,6 +963,7 @@ if (typeof self !== "undefined") {
       salesCurrYearFile,
       salesCurrMonthFile,
       clientsFile,
+      routeFile,
       productsFile,
       innovationsFile,
       notaInvolvesFile1,
@@ -916,6 +977,9 @@ if (typeof self !== "undefined") {
     } = event.data;
 
     try {
+      if ((salesCurrMonthFile || clientsFile) && !routeFile) {
+        throw new Error('Selecione o arquivo obrigatório Roteirização.');
+      }
       self.postMessage({
         type: "progress",
         status: "Lendo arquivos...",
@@ -931,6 +995,7 @@ if (typeof self !== "undefined") {
         nota1DataRaw,
         nota2DataRaw,
         metaEstrelasDataRaw,
+        routeRows,
       ] = await Promise.all([
         salesPrevYearFile ? readFile(salesPrevYearFile) : Promise.resolve([]),
         salesCurrYearFile ? readFile(salesCurrYearFile) : Promise.resolve([]),
@@ -941,6 +1006,7 @@ if (typeof self !== "undefined") {
         notaInvolvesFile1 ? readFile(notaInvolvesFile1) : Promise.resolve([]),
         notaInvolvesFile2 ? readFile(notaInvolvesFile2) : Promise.resolve([]),
         metaEstrelasFile ? readFile(metaEstrelasFile) : Promise.resolve([]),
+        routeFile ? readRouteUpload(routeFile) : Promise.resolve(null),
       ]);
 
       self.postMessage({
@@ -2004,6 +2070,7 @@ if (typeof self !== "undefined") {
       }
 
       const resultPayload = {
+        routeRows,
         historyChunks: finalHistoryChunks,
         detailedChunks: detailedChunks,
         clients: clientsFile ? clientsToInsert : null,

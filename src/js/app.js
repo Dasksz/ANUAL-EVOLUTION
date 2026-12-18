@@ -1187,6 +1187,7 @@ function getActiveExportView() {
     const salesCurrYearInput = document.getElementById('sales-curr-year-input');
     const salesCurrMonthInput = document.getElementById('sales-curr-month-input');
     const clientsFileInput = document.getElementById('clients-file-input');
+    const routeFileInput = document.getElementById('route-file-input');
     const productsFileInput = document.getElementById('products-file-input');
     const generateBtn = document.getElementById('generate-btn');
     const statusContainer = document.getElementById('status-container');
@@ -2486,14 +2487,14 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
 
     // --- Uploader Logic ---
     let files = {};
+    const uploaderNeedsRoute = () => Boolean(files.salesCurrMonthFile || files.clientsFile);
+    const uploaderHasFile = () => Object.values(files).some(file => file instanceof File);
     const checkFiles = () => {
-        const hasFiles = Object.values(files).some(file => file !== null && file !== undefined);
-        generateBtn.disabled = !hasFiles;
-        if (generateBtn.disabled) {
-            generateBtn.setAttribute('title', 'Selecione pelo menos um arquivo para habilitar o upload');
-        } else {
-            generateBtn.setAttribute('title', 'Iniciar upload dos arquivos selecionados');
-        }
+        const missingRoute = uploaderNeedsRoute() && !files.routeFile;
+        generateBtn.disabled = !uploaderHasFile() || missingRoute;
+        generateBtn.title = missingRoute
+            ? 'Selecione também o arquivo obrigatório Roteirização'
+            : generateBtn.disabled ? 'Selecione um arquivo para habilitar o upload' : 'Iniciar upload dos arquivos selecionados';
     };
 
     const toggleOptionalFilesBtn = document.getElementById('toggle-optional-files-btn');
@@ -2527,6 +2528,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
     if(salesCurrYearInput) salesCurrYearInput.addEventListener('change', (e) => { files.salesCurrYearFile = e.target.files[0]; checkFiles(); });
     if(salesCurrMonthInput) salesCurrMonthInput.addEventListener('change', (e) => { files.salesCurrMonthFile = e.target.files[0]; checkFiles(); });
     if(clientsFileInput) clientsFileInput.addEventListener('change', (e) => { files.clientsFile = e.target.files[0]; checkFiles(); });
+    routeFileInput?.addEventListener('change', (e) => { files.routeFile = e.target.files[0]; checkFiles(); });
     if(productsFileInput) productsFileInput.addEventListener('change', (e) => { files.productsFile = e.target.files[0]; checkFiles(); });
     if(innovationsFileInput) innovationsFileInput.addEventListener('change', (e) => { files.innovationsFile = e.target.files[0]; checkFiles(); });
     
@@ -2585,8 +2587,12 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
     // Vamos apenas assegurar de mesclar a chamada de checkMissingBranches() que havia aqui.
 
     if(generateBtn) generateBtn.addEventListener('click', async () => {
-        const hasAnyFile = Object.values(files).some(file => file !== null && file !== undefined);
-        if (!hasAnyFile) return;
+        if (!uploaderHasFile()) return;
+        if (uploaderNeedsRoute() && !files.routeFile) {
+            window.showToast('error', 'Selecione o arquivo obrigatório Roteirização.');
+            checkFiles();
+            return;
+        }
 
         generateBtn.disabled = true;
         statusContainer.classList.remove('hidden');
@@ -2645,7 +2651,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         }
         statusText.textContent = 'Processando...';
         
-        const worker = new Worker('src/js/worker.js?v=20261105-current-supervisor');
+        const worker = new Worker('src/js/worker.js?v=20261218-route-upload');
         // Pass files, city map, and conditionally fetched clients
         worker.postMessage({ ...files, cityBranchMap, existingClientsMap, existingProductsMap });
 
@@ -3029,6 +3035,16 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
                 updateStatus('Atualizando Metas Estrelas...', 79);
                 const { error: meErr } = await supabase.from('meta_estrelas').upsert(data.metaEstrelas, { onConflict: 'filial, cod_rca, mes, ano' });
                 if (meErr) throw new Error(`Erro Metas Estrelas: ${meErr.message}`);
+            }
+
+            if (data.routeRows) {
+                updateStatus('Salvando Roteirização...', 90);
+                const { data: saved } = await retryOperation(async () => {
+                    const result = await supabase.rpc('save_evolution_route_upload_v1', { p_rows: data.routeRows });
+                    if (result.error) throw new Error('Erro ao salvar Roteirização: ' + result.error.message);
+                    return result;
+                });
+                if (saved?.count !== data.routeRows.length) throw new Error('O banco não confirmou todas as linhas da Roteirização.');
             }
 
             // CHUNKED CACHE REFRESH LOGIC
