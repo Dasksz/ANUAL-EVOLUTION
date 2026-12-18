@@ -2519,7 +2519,7 @@
                     <legend>Filtros</legend>
                     <div class="route-monitor-filter-grid">
                     <label for="route-monitor-mes">Mês
-                        <select id="route-monitor-mes" name="mes" disabled><option value="">Em breve</option></select>
+                        <select id="route-monitor-mes" name="mes"><option value="">Mês aberto (hoje)</option></select>
                     </label>
                     <label for="route-monitor-filial">Filial
                         <select id="route-monitor-filial" name="filial"><option value="">Todas as filiais</option></select>
@@ -2557,6 +2557,7 @@
                 </article>
             </div>
             <p id="route-kpi-date" class="mt-2 text-xs text-slate-400"></p>
+            <p id="route-monitor-history-coverage" class="mt-1 text-xs text-slate-400" hidden></p>
             <p id="route-kpi-unregistered" class="mt-2 text-sm text-amber-200" hidden></p>
         </section>
         <section id="route-monitor-blacklist" aria-labelledby="route-monitor-blacklist-title" class="mt-5 rounded-xl border border-slate-700/60 bg-slate-950/50 p-5 sm:p-7">
@@ -2574,6 +2575,7 @@
                 <table class="w-full min-w-[38rem] text-left text-sm text-slate-200" aria-labelledby="route-monitor-blacklist-title" aria-describedby="route-monitor-blacklist-subtitle">
                     <thead class="border-b border-slate-700 bg-slate-900 text-slate-100">
                         <tr>
+                            <th scope="col" id="route-monitor-history-day" class="px-4 py-3" hidden>Data</th>
                             <th scope="col" class="px-4 py-3">Código</th>
                             <th scope="col" class="px-4 py-3">Nome</th>
                             <th scope="col" class="px-4 py-3">Cidade</th>
@@ -2598,7 +2600,7 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261218-farol-clock"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261218-history"></script>
 <style>
     #route-monitor-filter-status:empty, #route-monitor-load-time[hidden] { display: none !important; }
     @media (max-width: 520px) { #route-monitor-load-time:not([hidden]) { flex: 1 0 100%; margin-left: 0; justify-content: space-between; text-align: left; } }
@@ -3511,7 +3513,7 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-3 w-80 sm:w-96 pointer-events-none"></div>
 
-    <script type="module" src="src/js/app.js?v=20261218-route-upload"></script>
+    <script type="module" src="src/js/app.js?v=20261218-route-history"></script>
     <script type="module" src="src/js/commercial-identity-ui.js?v=20261215-responsive"></script>
     <script type="module" src="src/js/goal-meetings.mjs?v=20261214-scrollbars"></script>
     <script type="module" src="src/js/management-entry.mjs?v=20261008-1"></script>

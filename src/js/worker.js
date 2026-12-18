@@ -949,6 +949,39 @@ function readRouteWorksheet(workbook, xlsx) {
   return result;
 }
 
+// The route monitor must use DTPED as transmitted, never the sales-date adjustment.
+function readRouteTransmissions(rawRows) {
+  const grouped=new Map();
+  const code=(v,max=15)=>{
+    const text=String(v ?? '').trim();
+    if (!/^\d+(?:[.,]0+)?$/.test(text)) return '';
+    const n=text.split(/[.,]/)[0].replace(/^0+/,'');
+    return n.length<=max ? n : '';
+  };
+  rawRows.forEach((row,index)=>{
+    const seller_code=code(row.CODUSUR),supervisor_code=code(row.CODSUPERVISOR,10);
+    const kind=code(row.TIPOVENDA);
+    if (!['12','18','21'].includes(supervisor_code) || !seller_code || seller_code==='53' || !['1','9'].includes(kind)) return;
+    const order_code=code(row.NUMPED || row.PEDIDO,20),client_code=code(row.CODCLI);
+    const parsed=parseDate(row.DTPED);
+    const branch=code(row.FILIAL,2).padStart(2,'0');
+    if (!order_code || !client_code || !parsed || branch==='00') {
+      throw new Error('8095: confira pedido, cliente, filial e DTPED na linha '+(index+2)+'.');
+    }
+    const order_day=parsed.toISOString().slice(0,10);
+    const key=[order_day,order_code,seller_code,client_code,branch].join('|');
+    let item=grouped.get(key);
+    if (!item) {
+      item={order_day,order_code,seller_code,client_code,supervisor_code,branch,
+        city:normalizeCityName(row.MUNICIPIO || row.CIDADE || ''),
+        client_name:String(row.CLIENTE || row.NOMECLIENTE || row.RAZAOSOCIAL || '').trim(), amount:0};
+      grouped.set(key,item);
+    }
+    item.amount+=parseBrazilianNumber(row.VLVENDA);
+  });
+  return [...grouped.values()].filter(x=>x.amount>=1).map(({amount,...data})=>data);
+}
+
 async function readRouteUpload(file) {
   if (!/\.xlsx?$/i.test(file.name)) throw new Error('Roteirização: selecione um arquivo .xls ou .xlsx.');
   const workbook=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array',cellDates:false});
@@ -1014,6 +1047,7 @@ if (typeof self !== "undefined") {
         status: "Filtrando vendas Pepsico e linhas inválidas...",
         percentage: 15,
       });
+      const routeOrders = salesCurrMonthFile ? readRouteTransmissions(salesCurrMonthDataRaw || []) : null;
       const pepsicoFilter = (sale) =>
         String(sale["OBSERVACAOFOR"] || "")
           .trim()
@@ -2071,6 +2105,7 @@ if (typeof self !== "undefined") {
 
       const resultPayload = {
         routeRows,
+        routeOrders,
         historyChunks: finalHistoryChunks,
         detailedChunks: detailedChunks,
         clients: clientsFile ? clientsToInsert : null,

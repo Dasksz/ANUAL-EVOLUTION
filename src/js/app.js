@@ -2651,7 +2651,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         }
         statusText.textContent = 'Processando...';
         
-        const worker = new Worker('src/js/worker.js?v=20261218-route-upload');
+        const worker = new Worker('src/js/worker.js?v=20261218-route-history');
         // Pass files, city map, and conditionally fetched clients
         worker.postMessage({ ...files, cityBranchMap, existingClientsMap, existingProductsMap });
 
@@ -3040,7 +3040,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
             if (data.routeRows) {
                 updateStatus('Salvando Roteirização...', 90);
                 const { data: saved } = await retryOperation(async () => {
-                    const result = await supabase.rpc('save_evolution_route_upload_v1', { p_rows: data.routeRows });
+                    const result = await supabase.rpc('save_evolution_monitor_sources_v1', { p_routes: data.routeRows, p_orders: data.routeOrders });
                     if (result.error) throw new Error('Erro ao salvar Roteirização: ' + result.error.message);
                     return result;
                 });
