@@ -37,3 +37,15 @@ test('leaving the panel cancels polling without submitting another request', asy
     }), {name:'AbortError'});
     assert.equal(client.calls.length, 1);
 });
+
+test('a rotina pode terminar depois de quatro minutos sem exigir outro clique', async () => {
+    const client = fake({data:{id:'request-1',status:'running'}}, {data:'done'});
+    let t=0;
+    assert.equal(await requestExpenseSync(client,{intervalMs:0,clock:()=>t,report:()=>{t=300_000;}}),'done');
+    assert.equal(client.calls.filter(([fn])=>fn==='request_evolution_expense_sync').length,1);
+});
+
+test('falha confirmada pelo servidor não é apenas espera', async () => {
+    const client = fake({data:{id:'request-1',status:'running'}}, {data:'failed'});
+    await assert.rejects(requestExpenseSync(client,{intervalMs:0}),{code:'EXPENSE_SYNC_FAILED'});
+});

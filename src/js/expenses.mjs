@@ -63,10 +63,12 @@ function field(tag, className, content) {
 export async function requestExpenseSync(client, {
     signal,
     intervalMs = 5000,
-    maxWaitMs = 240000,
+    // O servidor pode aguardar 5 minutos na fila e mais 8 em execução.
+    maxWaitMs = 14 * 60 * 1000,
+    clock = Date.now,
     report = () => {},
 } = {}) {
-    const deadline = Date.now() + maxWaitMs;
+    const deadline = clock() + maxWaitMs;
     async function rpc(name, args) {
         signal?.throwIfAborted();
         const op = client.rpc(name, args);
@@ -79,12 +81,13 @@ export async function requestExpenseSync(client, {
     if (!job?.id) throw new Error('Pedido de sincronização não confirmado.');
     let state = job.status;
     while (state === 'queued' || state === 'running') {
-        if (Date.now() >= deadline) return 'pending';
+        if (clock() >= deadline) return 'pending';
         report(state);
         await new Promise(resolve => setTimeout(resolve, intervalMs));
         state = await rpc('get_evolution_expense_sync', {p_id: job.id});
     }
-    if (state !== 'done') throw new Error('A rotina não concluiu a sincronização.');
+    if (state === 'failed') throw Object.assign(new Error('A rotina não concluiu a sincronização.'), {code:'EXPENSE_SYNC_FAILED'});
+    if (state !== 'done') throw Object.assign(new Error('O pedido não está mais disponível para acompanhamento.'), {code:'EXPENSE_SYNC_UNAVAILABLE'});
     return state;
 }
 
@@ -530,7 +533,7 @@ export function createExpensePanel({root, client}) {
             });
             if (id !== request) return;
             if (outcome === 'pending') {
-                status.textContent = 'A sincronização ainda não terminou. Clique em Atualizar painel para acompanhar.'
+                status.textContent = 'O servidor não confirmou o fim da sincronização. Você pode tentar atualizar novamente.'
                     + (syncedAt ? ' Dados exibidos de ' + syncedAt + '.' : '');
                 return;
             }
@@ -538,7 +541,12 @@ export function createExpensePanel({root, client}) {
         } catch (error) {
             if (id !== request) return;
             console.error('Erro na sincronização manual de gastos', error);
-            status.textContent = 'Não foi possível confirmar a sincronização com a planilha.'
+            const message = error?.code === 'EXPENSE_SYNC_FAILED'
+                ? 'A sincronização não terminou no servidor. Clique em Atualizar painel para tentar novamente.'
+                : error?.code === '42501'
+                    ? 'Sua sessão não tem permissão para sincronizar. Entre novamente se seu acesso foi alterado.'
+                    : 'Não foi possível confirmar a sincronização com a planilha.';
+            status.textContent = message
                 + (syncedAt ? ' Dados exibidos de ' + syncedAt + '.' : '');
         } finally {
             if (manualSync === controller) {
