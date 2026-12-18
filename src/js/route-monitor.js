@@ -66,7 +66,7 @@ if (panel) {
         for (const r of matches.slice(start, start + size)) {
             const tr = document.createElement('tr');
             tr.className = 'border-b border-slate-800';
-            for (const value of [r.code,r.name,r.city,r.seller,r.attended ? 'Sim' : 'Não']) {
+            for (const value of [r.code,r.name,r.city,r.seller,r.attended ? 'Atendido' : 'Pendente']) {
                 const td = document.createElement('td');
                 td.className = 'px-4 py-3';
                 td.textContent = value || '—';
