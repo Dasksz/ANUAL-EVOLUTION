@@ -2503,9 +2503,12 @@
     <nav id="planning-subnav" aria-label="Páginas do Planejamento" class="mb-5 flex flex-wrap gap-2 rounded-xl border border-slate-700/60 bg-slate-950/50 p-2">
         <button type="button" aria-controls="planning-content" aria-pressed="true">Carteira e rota</button>
         <button type="button" aria-controls="planning-route-monitor" aria-pressed="false">Monitoramento de Rota</button>
-        <div id="route-monitor-load-time" class="ml-auto min-w-0 px-2 text-right text-xs text-slate-300" title="Última carga de vendas do Evolução (horário da Bahia)" aria-live="polite" hidden>
-            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Última carga</span>
-            <time id="route-monitor-load-value" class="block font-semibold text-slate-100">Carregando…</time>
+        <div id="route-monitor-load-time" class="ml-auto flex min-w-0 items-center justify-end gap-3 px-2 text-right text-xs text-slate-300" hidden>
+            <div title="Última carga de vendas do Evolução (horário da Bahia)" aria-live="polite">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Última carga</span>
+                <time id="route-monitor-load-value" class="block font-semibold text-slate-100">Carregando…</time>
+            </div>
+            <button type="button" id="route-monitor-refresh" aria-label="Atualizar Monitoramento de Rota" class="shrink-0 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-50">Atualizar</button>
         </div>
     </nav>
     <div id="planning-content" class="min-h-[50vh]"></div>
@@ -2565,7 +2568,6 @@
                         <input type="checkbox" id="route-monitor-attended-only" aria-controls="route-monitor-blacklist-rows" class="h-4 w-4 accent-red-500">
                         Só atendidos
                     </label>
-                <button type="button" id="route-monitor-refresh" class="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-50">Atualizar</button>
                 </div>
             </header>
             <div class="overflow-x-auto rounded-lg border border-slate-700/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400" role="region" aria-labelledby="route-monitor-blacklist-title" tabindex="0">
@@ -2599,8 +2601,9 @@
 <script type="module" src="src/js/route-monitor.js?v=20261218-attended-status"></script>
 <style>
     #route-monitor-filter-status:empty, #route-monitor-load-time[hidden] { display: none !important; }
-    @media (max-width: 520px) { #route-monitor-load-time:not([hidden]) { flex: 1 0 100%; margin-left: 0; text-align: left; } }
+    @media (max-width: 520px) { #route-monitor-load-time:not([hidden]) { flex: 1 0 100%; margin-left: 0; justify-content: space-between; text-align: left; } }
     #planning-subnav button { padding: .65rem .9rem; border: 1px solid transparent; border-radius: .55rem; font-size: .875rem; font-weight: 600; color: #cbd5e1; text-align: left; }
+    #planning-subnav #route-monitor-refresh { border-color: #475569; }
     #planning-subnav button:hover { background: #172740; color: #fff; }
     #planning-subnav button[aria-pressed="true"] { border-color: #f8717166; background: #452038; color: #fff; }
     #planning-subnav button:focus-visible { outline: 2px solid #f87171; outline-offset: 2px; }
