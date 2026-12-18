@@ -2606,9 +2606,23 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261218-monthly-index"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261218-team-columns"></script>
 <style>
     
+
+            .route-col-chart { --plot-height:11rem;--plot-top:1.9rem;display:grid;grid-template-columns:2.65rem minmax(0,1fr);padding:.4rem 0 0; }
+            .route-col-scale { display:flex;flex-direction:column;justify-content:space-between;height:var(--plot-height);margin-top:var(--plot-top);transform:translateY(-.4rem);font-size:.7rem;color:#cbd5e1;font-variant-numeric:tabular-nums; }
+            .route-col-scroll { overflow-x:auto;min-width:0;padding-bottom:.3rem; }
+            .route-col-scroll:focus-visible { outline:2px solid #fda4af;outline-offset:2px; }
+            .route-col-plots { display:grid;grid-auto-columns:minmax(4.5rem,1fr);grid-auto-flow:column;margin:0;padding:0;list-style:none;width:100%; }
+            .route-col-item { min-width:4.5rem;text-align:center; }
+            .route-col-plot { display:flex;align-items:flex-end;justify-content:center;margin-top:var(--plot-top);height:var(--plot-height);border-bottom:1px solid #52627d;background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),#344563 calc(25% - 1px) 25%); }
+            .route-col-stat { height:var(--pct);position:relative;width:min(55%,2.35rem); }
+            .route-col-bar { display:block;height:100%;border-radius:.35rem .35rem 0 0;background:linear-gradient(0deg,#be123c,#fb7185); }
+            .route-col-pct { position:absolute;bottom:calc(100% + .23rem);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.72rem;color:#fecdd3;font-variant-numeric:tabular-nums; }
+            .route-col-name { display:block;padding:.48rem .25rem;font-size:.73rem;line-height:1.2;overflow-wrap:anywhere;color:#e2e8f0; }
+            #route-kpi-date:empty { display:none; }
+
             #route-monthly-body { display:grid;gap:.8rem; }
             #route-monthly-body[aria-busy=true] { opacity:.55; }
             .route-index-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;align-items:start; }

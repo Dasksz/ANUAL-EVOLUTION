@@ -112,14 +112,13 @@ if (panel) {
         const filtered = source.filter(inScope);
         const offRoute = filtered.filter(r => r.route === 'off-route');
         const noRoute = filtered.length - offRoute.length;
-        label.textContent = historical && monitor?.month ? '354 + 8095 • ' + formatMonth(monitor.month) :
-            monitor?.date ? 'Fonte: Farol • Atendimentos de ' + formatDate(monitor.date) : '';
+        label.textContent = historical && monitor?.month ? formatMonth(monitor.month) :
+            monitor?.date ? 'Atendimentos de ' + formatDate(monitor.date) : '';
         if (historyNote) {
             const n = monitor?.unknownOrders ?? 0;
-            historyNote.textContent = historical && monitor?.ready
-              ? 'Histórico: ' + monitor.archivedDays + ' dia(s) de 354 e ' + monitor.blacklistDays + ' dia(s) de Lista negra arquivados.'
-                + (n ? ' ' + n.toLocaleString('pt-BR') + ' pedido(s) sem rota histórica verificável ficaram de fora da apuração.' : '')
-              : !historical && !closedPeriods.length && !loading ? 'Ainda não há meses fechados com histórico registrado.' : '';
+            historyNote.textContent = historical && monitor?.ready && n
+              ? n.toLocaleString('pt-BR') + ' pedido(s) sem rota histórica verificável ficaram de fora da apuração.'
+              : '';
             historyNote.hidden = !historyNote.textContent;
         }
         separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' cliente atendido sem rota cadastrada' : ' clientes atendidos sem rota cadastrada') : '';
@@ -170,14 +169,49 @@ if (panel) {
         row.append(head,fill,el('p','route-index-detail',total ? number(off)+' de '+number(total)+' atendimentos' : 'Sem atendimentos na apuração'));
         card.append(row);
     };
+
+    const sellerColumns=(name,data)=>{
+        const card=metricCard('Índice por vendedor · '+name);
+        if(!data.length){
+            card.append(el('p','route-index-detail','Sem atendimentos com esses filtros.'));
+            return card;
+        }
+        const chart=el('div','route-col-chart');
+        const scale=el('div','route-col-scale');
+        scale.setAttribute('aria-hidden','true');
+        for(const level of [100,75,50,25,0]) scale.append(el('span','',level+'%'));
+        const viewport=el('div','route-col-scroll');
+        viewport.tabIndex=0;
+        viewport.setAttribute('role','region');
+        viewport.setAttribute('aria-label','Índice de fora de rota da equipe de '+name);
+        const plots=el('ol','route-col-plots');
+        for(const {name:seller,off,total} of data){
+            const item=el('li','route-col-item');
+            const plot=el('div','route-col-plot');
+            const stat=el('div','route-col-stat');
+            stat.style.setProperty('--pct',100*off/total+'%');
+            const bar=el('span','route-col-bar');
+            bar.setAttribute('aria-hidden','true');
+            stat.append(bar,el('strong','route-col-pct',percent(off,total)));
+            plot.append(stat);
+            item.title=seller+': '+number(off)+' de '+number(total)+' atendimentos fora de rota';
+            item.append(plot,el('span','route-col-name',seller));
+            plots.append(item);
+        }
+        viewport.append(plots);
+        chart.append(scale,viewport);
+        card.append(chart);
+        return card;
+    };
+
     const renderMonthly = data => {
         const groups=Array.isArray(data.groups)?data.groups:[];
         const counts=(rows)=>rows.reduce((a,g)=>({off:a.off+Number(g.fora),total:a.total+Number(g.total),unknown:a.unknown+Number(g.unknown)}),{off:0,total:0,unknown:0});
         const {unknown}=counts(groups);
-        monthInfo.textContent=(data.lastDay ? formatMonth(data.month)+' · Carga de vendas de '+formatDate(data.firstDay)+' a '+formatDate(data.lastDay) : 'Não há carga classificável para o mês selecionado.')
+        monthInfo.textContent=(data.lastDay ? formatMonth(data.month)+' · '+formatDate(data.firstDay)+' a '+formatDate(data.lastDay) : 'Não há carga classificável para o mês selecionado.')
           +(unknown ? ' · '+number(unknown)+' atendimento(s) sem histórico suficiente, fora do cálculo.' : '');
         const supervisors=[['GOMES','Gomes'],['RÔMULO','Rômulo']].map(([code,name])=>[name,counts(groups.filter(g=>g.supervisor===code))]);
-        const totalGrid=el('div','route-index-grid'), gauges=el('div','route-index-grid'), graphs=el('div','route-index-grid');
+        const totalGrid=el('div','route-index-grid'), gauges=el('div','route-index-grid');
         for(const [name,{off,total}] of supervisors) {
             const kpi=metricCard(name+' · Fora de rota no mês');
             kpi.append(el('strong','route-index-value',total ? number(off) : '—'), el('p','route-index-detail',total ? 'Atendimentos fora de rota' : 'Sem atendimentos na apuração'));
@@ -186,20 +220,18 @@ if (panel) {
             addBar(gauge,'Fora de rota',off,total);
             gauges.append(gauge);
         }
-        const bySeller=metricCard('Índice por vendedor'), byMonth=metricCard('Índice por mês');
-        const sellers=new Map();
-        for(const g of groups) {
-            const found=sellers.get(g.seller)??{name:g.seller_name,rows:[]};
-            found.rows.push(g); sellers.set(g.seller,found);
-        }
-        const sellerData=[...sellers.values()].map(x=>({...counts(x.rows),name:x.name})).filter(x=>x.total).sort((a,b)=>b.off/b.total-a.off/a.total || collator.compare(a.name,b.name));
+        const byMonth=metricCard('Índice por mês');
+        const charts=supervisors.map(([name])=>{
+            const sellers=groups.filter(g=>g.supervisor===(name==='Gomes'?'GOMES':'RÔMULO')&&Number(g.total)>0)
+                .map(g=>({name:g.seller_name,off:Number(g.fora),total:Number(g.total)}))
+                .sort((a,b)=>b.off/b.total-a.off/a.total || collator.compare(a.name,b.name));
+            return sellerColumns(name,sellers);
+        });
         const trend=(data.trend??[]).filter(x=>Number(x.total)>0);
-        if(!sellerData.length) bySeller.append(el('p','route-index-detail','Sem atendimentos com esses filtros.'));
-        for(const x of sellerData) addBar(bySeller,x.name,x.off,x.total);
         if(!trend.length) byMonth.append(el('p','route-index-detail','Sem meses com dados para esses filtros.'));
         if(trend.length===1) byMonth.append(el('p','route-index-detail','Só há um mês com dados para estes filtros.'));
         for(const x of trend) addBar(byMonth,formatMonth(x.period),Number(x.fora),Number(x.total));
-        graphs.append(bySeller,byMonth); monthBox.replaceChildren(totalGrid,gauges,graphs);
+        monthBox.replaceChildren(totalGrid,gauges,...charts,byMonth);
     };
     const monthlyOptions = options => {
         const items=[...rows, ...(monitor?.rows??[]), ...options.map(x=>({branches:x.branch?[String(x.branch).padStart(2,'0')]:[],city:x.city,supervisorCode:x.supervisor,supervisor:x.supervisor==='GOMES'?'Gomes':'Rômulo',sellerCode:x.seller,seller:x.seller_name}))];
