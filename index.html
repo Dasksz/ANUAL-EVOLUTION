@@ -2500,8 +2500,40 @@
 </div>
 <section id="planning-view" aria-labelledby="planning-title" class="hidden container mx-auto p-4 max-w-7xl animate-fade-in-up">
     <div class="mb-6"><h1 id="planning-title" class="text-3xl font-bold text-white mb-1">Planejamento</h1><p class="text-sm text-gray-400">Carteira, rota e oportunidades de mix por cliente</p></div>
+    <nav id="planning-subnav" aria-label="Páginas do Planejamento" class="mb-5 flex flex-wrap gap-2 rounded-xl border border-slate-700/60 bg-slate-950/50 p-2">
+        <button type="button" aria-controls="planning-content" aria-pressed="true">Carteira e rota</button>
+        <button type="button" aria-controls="planning-route-monitor" aria-pressed="false">Monitoramento de Rota</button>
+    </nav>
     <div id="planning-content" class="min-h-[50vh]"></div>
+    <section id="planning-route-monitor" aria-labelledby="planning-route-monitor-title" hidden>
+        <div class="rounded-xl border border-slate-700/60 bg-slate-950/50 p-5 sm:p-7">
+            <h2 id="planning-route-monitor-title" class="text-xl font-semibold text-white">Monitoramento de Rota</h2>
+            <p class="mt-2 text-sm text-slate-300">Os indicadores de monitoramento ainda não foram configurados.</p>
+        </div>
+    </section>
 </section>
+<style>
+    #planning-subnav button { padding: .65rem .9rem; border: 1px solid transparent; border-radius: .55rem; font-size: .875rem; font-weight: 600; color: #cbd5e1; text-align: left; }
+    #planning-subnav button:hover { background: #172740; color: #fff; }
+    #planning-subnav button[aria-pressed="true"] { border-color: #f8717166; background: #452038; color: #fff; }
+    #planning-subnav button:focus-visible { outline: 2px solid #f87171; outline-offset: 2px; }
+    #planning-view > [hidden] { display: none !important; }
+</style>
+<script>
+    (() => {
+        const nav = document.getElementById('planning-subnav');
+        const buttons = [...nav.querySelectorAll('button[aria-controls]')];
+        nav.addEventListener('click', event => {
+            const selected = event.target.closest('button[aria-controls]');
+            if (!buttons.includes(selected)) return;
+            buttons.forEach(button => {
+                const current = button === selected;
+                button.setAttribute('aria-pressed', String(current));
+                document.getElementById(button.getAttribute('aria-controls')).hidden = !current;
+            });
+        });
+    })();
+</script>
 <section id="commercial-contacts-view" aria-labelledby="commercial-contacts-title" class="hidden animate-fade-in-up">
     <header class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-white/10 pb-4">
         <div><h1 id="commercial-contacts-title" class="text-3xl font-bold text-white">Cadastros comerciais</h1><p class="text-sm text-slate-400 mt-1">Telefones comerciais compartilhados com o sistema de promotores.</p></div>
