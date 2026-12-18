@@ -2560,7 +2560,13 @@
             <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div><h2 id="route-monitor-blacklist-title" class="text-xl font-semibold text-white">Lista negra</h2>
                 <p id="route-monitor-blacklist-subtitle" class="mt-1 text-sm text-slate-300">Sem venda 45+ dias</p></div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100">
+                        <input type="checkbox" id="route-monitor-attended-only" aria-controls="route-monitor-blacklist-rows" class="h-4 w-4 accent-red-500">
+                        Só atendidos
+                    </label>
                 <button type="button" id="route-monitor-refresh" class="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-50">Atualizar</button>
+                </div>
             </header>
             <div class="overflow-x-auto rounded-lg border border-slate-700/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400" role="region" aria-labelledby="route-monitor-blacklist-title" tabindex="0">
                 <table class="w-full min-w-[38rem] text-left text-sm text-slate-200" aria-labelledby="route-monitor-blacklist-title" aria-describedby="route-monitor-blacklist-subtitle">
@@ -2590,7 +2596,7 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261218-count"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261218-attended"></script>
 <style>
     #route-monitor-filter-status:empty, #route-monitor-load-time[hidden] { display: none !important; }
     @media (max-width: 520px) { #route-monitor-load-time:not([hidden]) { flex: 1 0 100%; margin-left: 0; text-align: left; } }
