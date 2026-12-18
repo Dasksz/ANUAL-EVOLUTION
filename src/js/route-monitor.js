@@ -6,6 +6,21 @@ if (panel) {
     const form = get('route-monitor-filters');
     const fields = form.querySelector('fieldset');
     const note = get('route-monitor-filter-status');
+    const setLoadTime = stamp => {
+        const el = get('route-monitor-load-value');
+        if (!el) return;
+        const date = stamp ? new Date(stamp) : null;
+        if (!date || !Number.isFinite(date.getTime())) {
+            el.removeAttribute('datetime');
+            el.textContent = 'Não disponível';
+            return;
+        }
+        const formatter = new Intl.DateTimeFormat('pt-BR', {
+            timeZone:'America/Bahia', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+        });
+        el.dateTime = date.toISOString();
+        el.textContent = formatter.format(date).replace(', ', ' às ');
+    };
     const body = get('route-monitor-blacklist-rows');
     const pager = get('route-monitor-pager');
     const prev = get('route-monitor-prev');
@@ -111,11 +126,13 @@ if (panel) {
         monitor = null;
         renderKpis(undefined,true);
         try {
-            const [black, daily] = await Promise.allSettled([
+            const [black, daily, lastLoad] = await Promise.allSettled([
                 supabase.rpc('get_planning_route_blacklist_v1').abortSignal(controller.signal),
-                supabase.rpc('get_planning_daily_route_deviations_v1').abortSignal(controller.signal)
+                supabase.rpc('get_planning_daily_route_deviations_v1').abortSignal(controller.signal),
+                supabase.rpc('get_planning_sales_load_time_v1').abortSignal(controller.signal)
             ]);
             if (request !== seq) return;
+            setLoadTime(lastLoad.value?.data);
             const data = black.value?.data;
             monitor = daily.value?.data ?? null;
             listReady = !!data?.ready;
@@ -126,7 +143,7 @@ if (panel) {
             fill('cidade', options.filter(r=>r.city).map(r=>[fold(r.city),r.city]));
             fill('supervisor', options.map(r=>[r.supervisorCode,r.supervisor]));
             fill('vendedor', options.map(r=>[r.sellerCode,r.seller]));
-            note.textContent = listReady ? 'Fonte: Farol • Visitas planejadas de ' + formatDate(data.date) + '. “Atendido” segue a venda do dia no Farol.' :
+            note.textContent = listReady ? '' :
                 'Ainda não há uma leitura confirmada da Lista negra do Farol para hoje.';
             fields.disabled = !listReady && !monitor?.ready;
             render();
@@ -156,6 +173,7 @@ if (panel) {
         filters.cliente.value='';
         fields.disabled=true; refresh.disabled=false;
         note.textContent='';
+        setLoadTime(null);
         empty('Entre no Evolução para carregar os dados.');
     });
 }
