@@ -73,14 +73,14 @@ if (panel) {
         controller?.abort();
         controller = new AbortController();
         refresh.disabled = fields.disabled = true;
-        note.textContent = 'Carregando carteira e vendas…';
+        note.textContent = 'Carregando a Lista negra do Farol…';
         empty('Carregando…');
         try {
             const {data,error} = await supabase.rpc('get_planning_route_blacklist_v1').abortSignal(controller.signal);
             if (request !== seq) return;
             if (error) throw error;
             if (!data?.ready) {
-                note.textContent = 'Histórico de vendas ainda não disponível para a janela de 45 dias.';
+                note.textContent = 'Ainda não há uma leitura confirmada da Lista negra do Farol para hoje.';
                 return empty('Aguardando a atualização dos dados.');
             }
             rows = data.rows;
@@ -89,7 +89,7 @@ if (panel) {
             fill('cidade', rows.filter(r=>r.city).map(r=>[fold(r.city),r.city]));
             fill('supervisor', rows.map(r=>[r.supervisorCode,r.supervisor]));
             fill('vendedor', rows.map(r=>[r.sellerCode,r.seller]));
-            note.textContent = 'Vendas até ' + formatDate(data.date) + '. “Atendido” indica venda nessa data.';
+            note.textContent = 'Fonte: Farol • Visitas planejadas de ' + formatDate(data.date) + '. “Atendido” segue a venda do dia no Farol.';
             fields.disabled = false;
             render();
         } catch (error) {
