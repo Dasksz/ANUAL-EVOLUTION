@@ -2503,6 +2503,10 @@
     <nav id="planning-subnav" aria-label="Páginas do Planejamento" class="mb-5 flex flex-wrap gap-2 rounded-xl border border-slate-700/60 bg-slate-950/50 p-2">
         <button type="button" aria-controls="planning-content" aria-pressed="true">Carteira e rota</button>
         <button type="button" aria-controls="planning-route-monitor" aria-pressed="false">Monitoramento de Rota</button>
+        <div id="route-monitor-load-time" class="ml-auto min-w-0 px-2 text-right text-xs text-slate-300" title="Última carga de vendas do Evolução (horário da Bahia)" aria-live="polite" hidden>
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Última carga</span>
+            <time id="route-monitor-load-value" class="block font-semibold text-slate-100">Carregando…</time>
+        </div>
     </nav>
     <div id="planning-content" class="min-h-[50vh]"></div>
     <section id="planning-route-monitor" aria-label="Monitoramento de Rota" hidden>
@@ -2583,8 +2587,10 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261218-kpis"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261218-load"></script>
 <style>
+    #route-monitor-filter-status:empty, #route-monitor-load-time[hidden] { display: none !important; }
+    @media (max-width: 520px) { #route-monitor-load-time:not([hidden]) { flex: 1 0 100%; margin-left: 0; text-align: left; } }
     #planning-subnav button { padding: .65rem .9rem; border: 1px solid transparent; border-radius: .55rem; font-size: .875rem; font-weight: 600; color: #cbd5e1; text-align: left; }
     #planning-subnav button:hover { background: #172740; color: #fff; }
     #planning-subnav button[aria-pressed="true"] { border-color: #f8717166; background: #452038; color: #fff; }
@@ -2610,6 +2616,7 @@
         nav.addEventListener('click', event => {
             const selected = event.target.closest('button[aria-controls]');
             if (!buttons.includes(selected)) return;
+            document.getElementById('route-monitor-load-time').hidden = selected.getAttribute('aria-controls') !== 'planning-route-monitor';
             buttons.forEach(button => {
                 const current = button === selected;
                 button.setAttribute('aria-pressed', String(current));
