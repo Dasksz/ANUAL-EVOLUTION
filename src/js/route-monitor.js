@@ -27,6 +27,7 @@ if (panel) {
     const next = get('route-monitor-next');
     const count = get('route-monitor-count');
     const refresh = get('route-monitor-refresh');
+    const attendedOnly = get('route-monitor-attended-only');
     const routeButton = document.querySelector('#planning-subnav button[aria-controls="planning-route-monitor"]');
     const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
     const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -57,7 +58,7 @@ if (panel) {
             (!vendedor.value || r.sellerCode === vendedor.value) && (!term || fold(r.code + ' ' + (r.name ?? '')).includes(term));
         renderKpis(inScope);
         if (!listReady) return empty('Aguardando a Lista negra do Farol.');
-        const matches = rows.filter(inScope);
+        const matches = rows.filter(r => inScope(r) && (!attendedOnly?.checked || r.attended));
         if (!matches.length) return empty('Nenhum cliente encontrado com esses filtros.');
         page = Math.min(page, Math.floor((matches.length - 1) / size));
         const start = page * size;
@@ -161,12 +162,14 @@ if (panel) {
         if (routeButton.getAttribute('aria-pressed') === 'true') load();
     });
     refresh.addEventListener('click',load);
+    attendedOnly?.addEventListener('change',()=>{page=0;render()});
     form.addEventListener('submit',e=>e.preventDefault());
     form.addEventListener('input',()=>{page=0;render()});
     prev.addEventListener('click',()=>{if(page>0){page--;render()}});
     next.addEventListener('click',()=>{page++;render()});
     supabase.auth.onAuthStateChange((event)=>{
         if(event !== 'SIGNED_OUT') return;
+        if (attendedOnly) attendedOnly.checked = false;
         ++seq; controller?.abort(); rows=[]; monitor=null; listReady=false; page=0;
         renderKpis();
         for(const key of ['filial','cidade','supervisor','vendedor']) fill(key,[]);
