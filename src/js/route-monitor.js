@@ -113,7 +113,7 @@ if (panel) {
             const max = Math.max(0, ...[...groups.values()].map(x=>x.n));
             const leaders = [...groups.values()].filter(x=>x.n===max).map(x=>x.name).sort(collator.compare);
             name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhum atendimento fora de rota';
-            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' atendimento fora de rota' : ' atendimentos fora de rota') + (leaders.length>1 ? ' cada (empate)' : '');
+            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' atendimento fora de rota' : ' atendimentos fora de rota') + (leaders.length>1 ? ' cada' : '');
         }
     };
     const load = async () => {
