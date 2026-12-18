@@ -2504,8 +2504,8 @@
         <button type="button" aria-controls="planning-content" aria-pressed="true">Carteira e rota</button>
         <button type="button" aria-controls="planning-route-monitor" aria-pressed="false">Monitoramento de Rota</button>
         <div id="route-monitor-load-time" class="ml-auto flex min-w-0 items-center justify-end gap-3 px-2 text-right text-xs text-slate-300" hidden>
-            <div title="Última carga de vendas do Evolução (horário da Bahia)" aria-live="polite">
-                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Última carga</span>
+            <div title="Última sincronização do Farol com o Monitoramento de Rota (horário da Bahia)" aria-live="polite">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Farol sincronizado</span>
                 <time id="route-monitor-load-value" class="block font-semibold text-slate-100">Carregando…</time>
             </div>
             <button type="button" id="route-monitor-refresh" aria-label="Atualizar Monitoramento de Rota" class="shrink-0 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-50">Atualizar</button>
@@ -2598,7 +2598,7 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261218-attended-status"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261218-farol-clock"></script>
 <style>
     #route-monitor-filter-status:empty, #route-monitor-load-time[hidden] { display: none !important; }
     @media (max-width: 520px) { #route-monitor-load-time:not([hidden]) { flex: 1 0 100%; margin-left: 0; justify-content: space-between; text-align: left; } }
