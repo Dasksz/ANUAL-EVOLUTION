@@ -93,14 +93,14 @@ if (panel) {
         const filtered = source.filter(inScope);
         const offRoute = filtered.filter(r => r.route === 'off-route');
         const noRoute = filtered.length - offRoute.length;
-        label.textContent = monitor?.date ? 'Pedidos do Evolução em ' + formatDate(monitor.date) + ' • Rotas do Farol' : '';
-        separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' pedido de cliente sem rota cadastrada' : ' pedidos de clientes sem rota cadastrada') : '';
+        label.textContent = monitor?.date ? 'Fonte: Farol • Atendimentos de ' + formatDate(monitor.date) : '';
+        separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' cliente atendido sem rota cadastrada' : ' clientes atendidos sem rota cadastrada') : '';
         separate.hidden = !noRoute;
         for (const key of ['supervisor','seller']) {
             const name = get('route-kpi-' + key), value = get('route-kpi-' + key + '-value');
             value.textContent = '';
             if (loading || !monitor?.ready || !monitor.hasSales) {
-                name.textContent = loading ? 'Carregando…' : !monitor?.ready ? 'Aguardando dados de rota' : 'Aguardando vendas do dia';
+                name.textContent = loading ? 'Carregando…' : !monitor?.ready ? 'Aguardando dados de rota' : 'Aguardando vendas do dia no Farol';
                 continue;
             }
             const groups = new Map();
@@ -112,8 +112,8 @@ if (panel) {
             }
             const max = Math.max(0, ...[...groups.values()].map(x=>x.n));
             const leaders = [...groups.values()].filter(x=>x.n===max).map(x=>x.name).sort(collator.compare);
-            name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhum pedido fora de rota';
-            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' pedido fora de rota' : ' pedidos fora de rota') + (leaders.length>1 ? ' cada (empate)' : '');
+            name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhum atendimento fora de rota';
+            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' atendimento fora de rota' : ' atendimentos fora de rota') + (leaders.length>1 ? ' cada (empate)' : '');
         }
     };
     const load = async () => {
