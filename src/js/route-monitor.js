@@ -144,7 +144,95 @@ if (panel) {
             if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' atendimento' : ' atendimentos');
         }
     };
+
+    const monthBox = get('route-monthly-body');
+    const monthInfo = get('route-monthly-info');
+    let metricSeq=0, metricTimer, metricAbort;
+    const number = n => Number(n).toLocaleString('pt-BR');
+    const percent = (n,d) => d ? (100*n/d).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%' : '—';
+    const el = (tag, cls, content) => {
+        const n=document.createElement(tag);
+        if(cls) n.className=cls;
+        if(content!==undefined) n.textContent=content;
+        return n;
+    };
+    const metricCard = title => {
+        const card=el('article','route-index-box');
+        card.append(el('h3','route-index-title',title));
+        return card;
+    };
+    const addBar = (card,label,off,total) => {
+        const row=el('div','route-index-row'), head=el('div','route-index-label');
+        const fill=el('div','route-index-track'), meter=el('span','route-index-fill');
+        head.append(el('span','',label),el('strong','',percent(off,total)));
+        meter.style.width=(total ? 100*off/total : 0)+'%';
+        fill.setAttribute('aria-hidden','true'); fill.append(meter);
+        row.append(head,fill,el('p','route-index-detail',total ? number(off)+' de '+number(total)+' atendimentos' : 'Sem atendimentos na apuração'));
+        card.append(row);
+    };
+    const renderMonthly = data => {
+        const groups=Array.isArray(data.groups)?data.groups:[];
+        const counts=(rows)=>rows.reduce((a,g)=>({off:a.off+Number(g.fora),total:a.total+Number(g.total),unknown:a.unknown+Number(g.unknown)}),{off:0,total:0,unknown:0});
+        const {unknown}=counts(groups);
+        monthInfo.textContent=(data.lastDay ? formatMonth(data.month)+' · Carga de vendas de '+formatDate(data.firstDay)+' a '+formatDate(data.lastDay) : 'Não há carga classificável para o mês selecionado.')
+          +(unknown ? ' · '+number(unknown)+' atendimento(s) sem histórico suficiente, fora do cálculo.' : '');
+        const supervisors=[['GOMES','Gomes'],['RÔMULO','Rômulo']].map(([code,name])=>[name,counts(groups.filter(g=>g.supervisor===code))]);
+        const totalGrid=el('div','route-index-grid'), gauges=el('div','route-index-grid'), graphs=el('div','route-index-grid');
+        for(const [name,{off,total}] of supervisors) {
+            const kpi=metricCard(name+' · Fora de rota no mês');
+            kpi.append(el('strong','route-index-value',total ? number(off) : '—'), el('p','route-index-detail',total ? 'Atendimentos fora de rota' : 'Sem atendimentos na apuração'));
+            totalGrid.append(kpi);
+            const gauge=metricCard('Índice do mês · '+name);
+            addBar(gauge,'Fora de rota',off,total);
+            gauges.append(gauge);
+        }
+        const bySeller=metricCard('Índice por vendedor'), byMonth=metricCard('Índice por mês');
+        const sellers=new Map();
+        for(const g of groups) {
+            const found=sellers.get(g.seller)??{name:g.seller_name,rows:[]};
+            found.rows.push(g); sellers.set(g.seller,found);
+        }
+        const sellerData=[...sellers.values()].map(x=>({...counts(x.rows),name:x.name})).filter(x=>x.total).sort((a,b)=>b.off/b.total-a.off/a.total || collator.compare(a.name,b.name));
+        const trend=(data.trend??[]).filter(x=>Number(x.total)>0);
+        if(!sellerData.length) bySeller.append(el('p','route-index-detail','Sem atendimentos com esses filtros.'));
+        for(const x of sellerData) addBar(bySeller,x.name,x.off,x.total);
+        if(!trend.length) byMonth.append(el('p','route-index-detail','Sem meses com dados para esses filtros.'));
+        if(trend.length===1) byMonth.append(el('p','route-index-detail','Só há um mês com dados para estes filtros.'));
+        for(const x of trend) addBar(byMonth,formatMonth(x.period),Number(x.fora),Number(x.total));
+        graphs.append(bySeller,byMonth); monthBox.replaceChildren(totalGrid,gauges,graphs);
+    };
+    const monthlyOptions = options => {
+        const items=[...rows, ...(monitor?.rows??[]), ...options.map(x=>({branches:x.branch?[String(x.branch).padStart(2,'0')]:[],city:x.city,supervisorCode:x.supervisor,supervisor:x.supervisor==='GOMES'?'Gomes':'Rômulo',sellerCode:x.seller,seller:x.seller_name}))];
+        fill('filial', items.flatMap(r=>r.branches.map(b=>[b,'Filial '+b])));
+        fill('cidade', items.filter(r=>r.city).map(r=>[fold(r.city),r.city]));
+        fill('supervisor', items.map(r=>[r.supervisorCode,r.supervisor]));
+        fill('vendedor', items.map(r=>[r.sellerCode,r.seller]));
+    };
+    const monthlyFilter = () => Object.fromEntries(['filial','cidade','supervisor','vendedor','cliente'].map(k=>[k,k==='cliente'?fold(filters[k].value):filters[k].value]));
+    const fetchMonthly = async ({updateOptions=false}={}) => {
+        const run=++metricSeq;
+        metricAbort?.abort(); metricAbort=new AbortController();
+        const selected=monthInput.value, filter=monthlyFilter();
+        monthBox.setAttribute('aria-busy','true');
+        try {
+            const {data,error}=await supabase.rpc('get_evolution_route_index_v1',{p_month:selected?selected+'-01':null,p_filters:filter}).abortSignal(metricAbort.signal);
+            if(run!==metricSeq) return;
+            if(error || !data) throw error || new Error('Sem retorno');
+            if(updateOptions) {
+                monthlyOptions(data.options??[]);
+                if(JSON.stringify(filter)!==JSON.stringify(monthlyFilter())) { render(); return fetchMonthly(); }
+            }
+            renderMonthly(data);
+        } catch(_) {
+            if(run!==metricSeq) return;
+            monthInfo.textContent='Não foi possível carregar os índices do mês. Use Atualizar para tentar de novo.';
+            monthBox.replaceChildren();
+        } finally { if(run===metricSeq) monthBox.removeAttribute('aria-busy'); }
+    };
+
     const load = async () => {
+        clearTimeout(metricTimer); ++metricSeq; metricAbort?.abort();
+        monthInfo.textContent='Carregando os índices…'; monthBox.replaceChildren();
         const request = ++seq;
         const selected = monthInput?.value || '';
         historical = Boolean(selected);
@@ -172,14 +260,11 @@ if (panel) {
             listReady = historical ? Boolean(historyData?.blacklistDays) : !!data?.ready;
             rows = !listReady ? [] : historical ? historyData.blacklistRows : data.rows;
             page = 0;
-            const options = [...rows, ...(monitor?.rows ?? [])];
-            fill('filial', options.flatMap(r => r.branches.map(b => [b,'Filial '+b])));
-            fill('cidade', options.filter(r=>r.city).map(r=>[fold(r.city),r.city]));
-            fill('supervisor', options.map(r=>[r.supervisorCode,r.supervisor]));
-            fill('vendedor', options.map(r=>[r.sellerCode,r.seller]));
+
             note.textContent = listReady || historical ? '' : 'Ainda não há uma leitura confirmada da Lista negra do Farol para hoje.';
             fields.disabled = false;
             render();
+            void fetchMonthly({updateOptions:true});
         } catch (error) {
             if (request !== seq) return;
             note.textContent = 'Não foi possível carregar a Lista negra.';
@@ -197,7 +282,7 @@ if (panel) {
     attendedOnly?.addEventListener('change',()=>{page=0;render()});
     form.addEventListener('submit',e=>e.preventDefault());
     monthInput?.addEventListener('change',load);
-    form.addEventListener('input',e=>{if(e.target!==monthInput){page=0;render()}});
+    form.addEventListener('input',e=>{if(e.target!==monthInput){page=0;render();clearTimeout(metricTimer);++metricSeq;metricAbort?.abort();monthBox.setAttribute('aria-busy','true');metricTimer=setTimeout(()=>void fetchMonthly({updateOptions:true}),220)}});
 
     prev.addEventListener('click',()=>{if(page>0){page--;render()}});
     next.addEventListener('click',()=>{page++;render()});
@@ -207,6 +292,7 @@ if (panel) {
         syncMonthOptions([]);
         historical=false;
         if (historyDayHeading) historyDayHeading.hidden=true;
+        clearTimeout(metricTimer); ++metricSeq; metricAbort?.abort(); monthBox.replaceChildren(); monthBox.removeAttribute('aria-busy'); monthInfo.textContent='';
         ++seq; controller?.abort(); rows=[]; monitor=null; listReady=false; page=0;
         renderKpis();
         for(const key of ['filial','cidade','supervisor','vendedor']) fill(key,[]);
