@@ -16,7 +16,7 @@ if (panel) {
     const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
     const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     const formatDate = iso => iso.split('-').reverse().join('/');
-    let rows = [], page = 0, seq = 0, controller;
+    let rows = [], monitor = null, listReady = false, page = 0, seq = 0, controller;
     const size = 40, filters = form.elements;
     const empty = message => {
         const tr = document.createElement('tr');
@@ -37,9 +37,12 @@ if (panel) {
     const render = () => {
         const {filial,cidade,supervisor,vendedor,cliente} = filters;
         const term = fold(cliente.value);
-        const matches = rows.filter(r => (!filial.value || r.branches.includes(filial.value)) &&
+        const inScope = r => (!filial.value || r.branches.includes(filial.value)) &&
             (!cidade.value || fold(r.city) === cidade.value) && (!supervisor.value || r.supervisorCode === supervisor.value) &&
-            (!vendedor.value || r.sellerCode === vendedor.value) && (!term || fold(r.code + ' ' + r.name).includes(term)));
+            (!vendedor.value || r.sellerCode === vendedor.value) && (!term || fold(r.code + ' ' + (r.name ?? '')).includes(term));
+        renderKpis(inScope);
+        if (!listReady) return empty('Aguardando a Lista negra do Farol.');
+        const matches = rows.filter(inScope);
         if (!matches.length) return empty('Nenhum cliente encontrado com esses filtros.');
         page = Math.min(page, Math.floor((matches.length - 1) / size));
         const start = page * size;
@@ -68,6 +71,36 @@ if (panel) {
         prev.disabled = !page;
         next.disabled = start+size >= matches.length;
     };
+    const renderKpis = (inScope = () => true, loading = false) => {
+        const label = get('route-kpi-date');
+        const separate = get('route-kpi-unregistered');
+        const source = monitor?.rows ?? [];
+        const filtered = source.filter(inScope);
+        const offRoute = filtered.filter(r => r.route === 'off-route');
+        const noRoute = filtered.length - offRoute.length;
+        label.textContent = monitor?.date ? 'Pedidos do Evolução em ' + formatDate(monitor.date) + ' • Rotas do Farol' : '';
+        separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' pedido de cliente sem rota cadastrada' : ' pedidos de clientes sem rota cadastrada') : '';
+        separate.hidden = !noRoute;
+        for (const key of ['supervisor','seller']) {
+            const name = get('route-kpi-' + key), value = get('route-kpi-' + key + '-value');
+            value.textContent = '';
+            if (loading || !monitor?.ready || !monitor.hasSales) {
+                name.textContent = loading ? 'Carregando…' : !monitor?.ready ? 'Aguardando dados de rota' : 'Aguardando vendas do dia';
+                continue;
+            }
+            const groups = new Map();
+            for (const r of offRoute) {
+                const id = r[key + 'Code'];
+                const item = groups.get(id) ?? { name:r[key], n:0 };
+                item.n++;
+                groups.set(id,item);
+            }
+            const max = Math.max(0, ...[...groups.values()].map(x=>x.n));
+            const leaders = [...groups.values()].filter(x=>x.n===max).map(x=>x.name).sort(collator.compare);
+            name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhum pedido fora de rota';
+            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' pedido fora de rota' : ' pedidos fora de rota') + (leaders.length>1 ? ' cada (empate)' : '');
+        }
+    };
     const load = async () => {
         const request = ++seq;
         controller?.abort();
@@ -75,27 +108,33 @@ if (panel) {
         refresh.disabled = fields.disabled = true;
         note.textContent = 'Carregando a Lista negra do Farol…';
         empty('Carregando…');
+        monitor = null;
+        renderKpis(undefined,true);
         try {
-            const {data,error} = await supabase.rpc('get_planning_route_blacklist_v1').abortSignal(controller.signal);
+            const [black, daily] = await Promise.allSettled([
+                supabase.rpc('get_planning_route_blacklist_v1').abortSignal(controller.signal),
+                supabase.rpc('get_planning_daily_route_deviations_v1').abortSignal(controller.signal)
+            ]);
             if (request !== seq) return;
-            if (error) throw error;
-            if (!data?.ready) {
-                note.textContent = 'Ainda não há uma leitura confirmada da Lista negra do Farol para hoje.';
-                return empty('Aguardando a atualização dos dados.');
-            }
-            rows = data.rows;
+            const data = black.value?.data;
+            monitor = daily.value?.data ?? null;
+            listReady = !!data?.ready;
+            rows = listReady ? data.rows : [];
             page = 0;
-            fill('filial', rows.flatMap(r => r.branches.map(b => [b,'Filial '+b])));
-            fill('cidade', rows.filter(r=>r.city).map(r=>[fold(r.city),r.city]));
-            fill('supervisor', rows.map(r=>[r.supervisorCode,r.supervisor]));
-            fill('vendedor', rows.map(r=>[r.sellerCode,r.seller]));
-            note.textContent = 'Fonte: Farol • Visitas planejadas de ' + formatDate(data.date) + '. “Atendido” segue a venda do dia no Farol.';
-            fields.disabled = false;
+            const options = [...rows, ...(monitor?.rows ?? [])];
+            fill('filial', options.flatMap(r => r.branches.map(b => [b,'Filial '+b])));
+            fill('cidade', options.filter(r=>r.city).map(r=>[fold(r.city),r.city]));
+            fill('supervisor', options.map(r=>[r.supervisorCode,r.supervisor]));
+            fill('vendedor', options.map(r=>[r.sellerCode,r.seller]));
+            note.textContent = listReady ? 'Fonte: Farol • Visitas planejadas de ' + formatDate(data.date) + '. “Atendido” segue a venda do dia no Farol.' :
+                'Ainda não há uma leitura confirmada da Lista negra do Farol para hoje.';
+            fields.disabled = !listReady && !monitor?.ready;
             render();
         } catch (error) {
             if (request !== seq) return;
             note.textContent = 'Não foi possível carregar a Lista negra.';
             empty('Use Atualizar para tentar novamente.');
+            renderKpis();
         } finally {
             if (request === seq) refresh.disabled = false;
         }
@@ -111,7 +150,8 @@ if (panel) {
     next.addEventListener('click',()=>{page++;render()});
     supabase.auth.onAuthStateChange((event)=>{
         if(event !== 'SIGNED_OUT') return;
-        ++seq; controller?.abort(); rows=[]; page=0;
+        ++seq; controller?.abort(); rows=[]; monitor=null; listReady=false; page=0;
+        renderKpis();
         for(const key of ['filial','cidade','supervisor','vendedor']) fill(key,[]);
         filters.cliente.value='';
         fields.disabled=true; refresh.disabled=false;
