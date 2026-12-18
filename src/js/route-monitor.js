@@ -127,14 +127,13 @@ if (panel) {
         monitor = null;
         renderKpis(undefined,true);
         try {
-            const [black, daily, lastLoad] = await Promise.allSettled([
+            const [black, daily] = await Promise.allSettled([
                 supabase.rpc('get_planning_route_blacklist_v1').abortSignal(controller.signal),
-                supabase.rpc('get_planning_daily_route_deviations_v1').abortSignal(controller.signal),
-                supabase.rpc('get_planning_sales_load_time_v1').abortSignal(controller.signal)
+                supabase.rpc('get_planning_daily_route_deviations_v1').abortSignal(controller.signal)
             ]);
             if (request !== seq) return;
-            setLoadTime(lastLoad.value?.data);
             const data = black.value?.data;
+            setLoadTime(data?.syncedAt);
             monitor = daily.value?.data ?? null;
             listReady = !!data?.ready;
             rows = listReady ? data.rows : [];
