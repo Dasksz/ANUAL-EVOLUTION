@@ -2606,10 +2606,14 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261218-team-columns"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261221-seller-quantity"></script>
 <style>
     
 
+            .route-seller-mode { border:1px solid #475569;border-radius:.5rem;padding:.42rem .72rem;background:#0f172a;color:#e2e8f0;font-size:.78rem;font-weight:700; }
+            .route-seller-mode:hover { border-color:#fda4af; }
+            .route-seller-mode:focus-visible { outline:2px solid #fda4af;outline-offset:2px; }
+            .route-seller-mode[aria-pressed=true] { border-color:#fb7185;background:#4c172b;color:#ffe4e6; }
             .route-col-chart { --plot-height:11rem;--plot-top:1.9rem;display:grid;grid-template-columns:2.65rem minmax(0,1fr);padding:.4rem 0 0; }
             .route-col-scale { display:flex;flex-direction:column;justify-content:space-between;height:var(--plot-height);margin-top:var(--plot-top);transform:translateY(-.4rem);font-size:.7rem;color:#cbd5e1;font-variant-numeric:tabular-nums; }
             .route-col-scroll { overflow-x:auto;min-width:0;padding-bottom:.3rem; }

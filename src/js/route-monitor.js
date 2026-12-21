@@ -170,8 +170,9 @@ if (panel) {
         card.append(row);
     };
 
-    const sellerColumns=(name,data)=>{
-        const card=metricCard('Índice por vendedor · '+name);
+    let sellersByCount = false;
+    const sellerColumns=(name,data,byCount,max)=>{
+        const card=metricCard((byCount ? 'Quantidade por vendedor · ' : 'Índice por vendedor · ')+name);
         if(!data.length){
             card.append(el('p','route-index-detail','Sem atendimentos com esses filtros.'));
             return card;
@@ -179,20 +180,23 @@ if (panel) {
         const chart=el('div','route-col-chart');
         const scale=el('div','route-col-scale');
         scale.setAttribute('aria-hidden','true');
-        for(const level of [100,75,50,25,0]) scale.append(el('span','',level+'%'));
+        for(const fraction of [1,.75,.5,.25,0]) {
+            const level=fraction*max;
+            scale.append(el('span','',byCount ? number(level) : level+'%'));
+        }
         const viewport=el('div','route-col-scroll');
         viewport.tabIndex=0;
         viewport.setAttribute('role','region');
-        viewport.setAttribute('aria-label','Índice de fora de rota da equipe de '+name);
+        viewport.setAttribute('aria-label',(byCount ? 'Quantidade' : 'Índice')+' de atendimentos fora de rota da equipe de '+name);
         const plots=el('ol','route-col-plots');
         for(const {name:seller,off,total} of data){
             const item=el('li','route-col-item');
             const plot=el('div','route-col-plot');
             const stat=el('div','route-col-stat');
-            stat.style.setProperty('--pct',100*off/total+'%');
+            stat.style.setProperty('--pct',(byCount ? 100*off/max : 100*off/total)+'%');
             const bar=el('span','route-col-bar');
             bar.setAttribute('aria-hidden','true');
-            stat.append(bar,el('strong','route-col-pct',percent(off,total)));
+            stat.append(bar,el('strong','route-col-pct',byCount ? number(off) : percent(off,total)));
             plot.append(stat);
             item.title=seller+': '+number(off)+' de '+number(total)+' atendimentos fora de rota';
             item.append(plot,el('span','route-col-name',seller));
@@ -204,13 +208,43 @@ if (panel) {
         return card;
     };
 
+    const sellerSection = (groups, teams) => {
+        const section=el('section','grid gap-3');
+        section.setAttribute('aria-labelledby','route-seller-mode-title');
+        const toolbar=el('header','flex flex-wrap items-center justify-between gap-2');
+        const title=el('h3','text-sm font-semibold text-slate-200','Fora de rota por vendedor');
+        title.id='route-seller-mode-title';
+        const toggle=el('button','route-seller-mode','Por quantidade');
+        toggle.type='button';
+        toggle.setAttribute('aria-controls','route-seller-team-charts');
+        const charts=el('div','grid gap-3');
+        charts.id='route-seller-team-charts';
+        const series=teams.map(([code,name])=>[name,groups
+            .filter(g=>g.supervisor===code&&Number(g.total)>0)
+            .map(g=>({name:g.seller_name,off:Number(g.fora),total:Number(g.total)}))]);
+        const countMax=4*Math.max(1,Math.ceil(Math.max(0,...series.flatMap(([,sellers])=>sellers.map(({off})=>off)))/4));
+        const draw=()=>{
+            toggle.setAttribute('aria-pressed',String(sellersByCount));
+            const compare=(a,b)=>(sellersByCount ? b.off-a.off : b.off/b.total-a.off/a.total)
+                || collator.compare(a.name,b.name);
+            charts.replaceChildren(...series.map(([name,sellers])=>
+                sellerColumns(name,[...sellers].sort(compare),sellersByCount,sellersByCount ? countMax : 100)));
+        };
+        toggle.addEventListener('click',()=>{sellersByCount=!sellersByCount; draw()});
+        toolbar.append(title,toggle);
+        section.append(toolbar,charts);
+        draw();
+        return section;
+    };
+
     const renderMonthly = data => {
         const groups=Array.isArray(data.groups)?data.groups:[];
         const counts=(rows)=>rows.reduce((a,g)=>({off:a.off+Number(g.fora),total:a.total+Number(g.total),unknown:a.unknown+Number(g.unknown)}),{off:0,total:0,unknown:0});
         const {unknown}=counts(groups);
         monthInfo.textContent=(data.lastDay ? formatMonth(data.month)+' · '+formatDate(data.firstDay)+' a '+formatDate(data.lastDay) : 'Não há carga classificável para o mês selecionado.')
           +(unknown ? ' · '+number(unknown)+' atendimento(s) sem histórico suficiente, fora do cálculo.' : '');
-        const supervisors=[['GOMES','Gomes'],['RÔMULO','Rômulo']].map(([code,name])=>[name,counts(groups.filter(g=>g.supervisor===code))]);
+        const teams=[['GOMES','Gomes'],['RÔMULO','Rômulo']];
+        const supervisors=teams.map(([code,name])=>[name,counts(groups.filter(g=>g.supervisor===code))]);
         const totalGrid=el('div','route-index-grid'), gauges=el('div','route-index-grid');
         for(const [name,{off,total}] of supervisors) {
             const kpi=metricCard(name+' · Fora de rota no mês');
@@ -221,17 +255,11 @@ if (panel) {
             gauges.append(gauge);
         }
         const byMonth=metricCard('Índice por mês');
-        const charts=supervisors.map(([name])=>{
-            const sellers=groups.filter(g=>g.supervisor===(name==='Gomes'?'GOMES':'RÔMULO')&&Number(g.total)>0)
-                .map(g=>({name:g.seller_name,off:Number(g.fora),total:Number(g.total)}))
-                .sort((a,b)=>b.off/b.total-a.off/a.total || collator.compare(a.name,b.name));
-            return sellerColumns(name,sellers);
-        });
         const trend=(data.trend??[]).filter(x=>Number(x.total)>0);
         if(!trend.length) byMonth.append(el('p','route-index-detail','Sem meses com dados para esses filtros.'));
         if(trend.length===1) byMonth.append(el('p','route-index-detail','Só há um mês com dados para estes filtros.'));
         for(const x of trend) addBar(byMonth,formatMonth(x.period),Number(x.fora),Number(x.total));
-        monthBox.replaceChildren(totalGrid,gauges,...charts,byMonth);
+        monthBox.replaceChildren(totalGrid,gauges,sellerSection(groups,teams),byMonth);
     };
     const monthlyOptions = options => {
         const items=[...rows, ...(monitor?.rows??[]), ...options.map(x=>({branches:x.branch?[String(x.branch).padStart(2,'0')]:[],city:x.city,supervisorCode:x.supervisor,supervisor:x.supervisor==='GOMES'?'Gomes':'Rômulo',sellerCode:x.seller,seller:x.seller_name}))];
