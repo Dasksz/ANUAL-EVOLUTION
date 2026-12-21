@@ -2541,7 +2541,8 @@
                 <p id="route-monitor-filter-status" role="status">Carregue a Lista negra para filtrar os clientes.</p>
             </form>
         </div>
-        <section aria-label="Destaques fora de rota do dia" class="mt-5" aria-live="polite">
+        <section aria-labelledby="route-kpi-title" class="mt-5" aria-live="polite">
+            <h2 id="route-kpi-title" class="mb-3 text-xl font-semibold text-white">Resumo do dia</h2>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <article class="relative min-w-0 overflow-hidden rounded-xl border border-slate-700/70 bg-gradient-to-br from-slate-900 to-[#111c34] p-5">
                     <span aria-hidden="true" class="absolute right-5 top-5 text-red-300/80"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m7 0v-2a4 4 0 0 0-3-4m-3-11a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/></svg></span>
@@ -2556,7 +2557,6 @@
                     <p id="route-kpi-seller-value" class="mt-1 text-sm font-semibold text-red-200"></p>
                 </article>
             </div>
-            <p id="route-kpi-date" class="mt-2 text-xs text-slate-400"></p>
             <p id="route-monitor-history-coverage" class="mt-1 text-xs text-slate-400" hidden></p>
             <p id="route-kpi-unregistered" class="mt-2 text-sm text-amber-200" hidden></p>
         </section>
@@ -2606,7 +2606,7 @@
         </section>
     </section>
 </section>
-<script type="module" src="src/js/route-monitor.js?v=20261221-seller-quantity"></script>
+<script type="module" src="src/js/route-monitor.js?v=20261221-daily-summary"></script>
 <style>
     
 
@@ -2625,7 +2625,6 @@
             .route-col-bar { display:block;height:100%;border-radius:.35rem .35rem 0 0;background:linear-gradient(0deg,#be123c,#fb7185); }
             .route-col-pct { position:absolute;bottom:calc(100% + .23rem);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.72rem;color:#fecdd3;font-variant-numeric:tabular-nums; }
             .route-col-name { display:block;padding:.48rem .25rem;font-size:.73rem;line-height:1.2;overflow-wrap:anywhere;color:#e2e8f0; }
-            #route-kpi-date:empty { display:none; }
 
             #route-monthly-body { display:grid;gap:.8rem; }
             #route-monthly-body[aria-busy=true] { opacity:.55; }

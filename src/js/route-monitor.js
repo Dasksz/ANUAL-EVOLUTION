@@ -106,14 +106,11 @@ if (panel) {
         next.disabled = start+size >= matches.length;
     };
     const renderKpis = (inScope = () => true, loading = false) => {
-        const label = get('route-kpi-date');
         const separate = get('route-kpi-unregistered');
         const source = monitor?.rows ?? [];
         const filtered = source.filter(inScope);
         const offRoute = filtered.filter(r => r.route === 'off-route');
         const noRoute = filtered.length - offRoute.length;
-        label.textContent = historical && monitor?.month ? formatMonth(monitor.month) :
-            monitor?.date ? 'Atendimentos de ' + formatDate(monitor.date) : '';
         if (historyNote) {
             const n = monitor?.unknownOrders ?? 0;
             historyNote.textContent = historical && monitor?.ready && n
