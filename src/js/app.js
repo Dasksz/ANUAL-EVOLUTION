@@ -1,3 +1,4 @@
+import { createCityPopulationTable } from './city-population.mjs?v=20261221';
 import { changedDimensionRows, clientSummaryNeedsRefresh } from './dimension-sync.mjs?v=20261103-1';
 import { createPlanningPanel } from './planning.mjs?v=20261110-financial-pdf';
 import { createCommercialHealthPanel } from './commercial-health.mjs?v=20261106-health-suppliers';
@@ -4521,6 +4522,7 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
         }
     }
 
+    let cityPopulationTable;
     async function loadMainDashboardData(forceRefresh = false, versionChecked = false) {
         const requestId = ++mainDashboardRequest;
         const filters = getCurrentFilters();
@@ -4529,6 +4531,15 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
         try {
             if (!versionChecked) await checkDataVersion();
             if (!isCurrent()) return;
+            cityPopulationTable ||= createCityPopulationTable({
+                root: document.getElementById('evo-city-population'),
+                async loadRows(p_filters) {
+                    const { data, error } = await supabase.rpc('get_evolution_city_population_sales_v1', { p_filters });
+                    if (error) throw error;
+                    return data;
+                },
+            });
+            cityPopulationTable.setFilters(filters);
             const goalsPromise = fetchMainDashboardGoals(filters);
             const dashboardResult = await fetchDashboardData(filters, false, forceRefresh);
             if (!isCurrent()) return;
