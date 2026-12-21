@@ -118,7 +118,7 @@ if (panel) {
               : '';
             historyNote.hidden = !historyNote.textContent;
         }
-        separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' cliente atendido sem rota cadastrada' : ' clientes atendidos sem rota cadastrada') : '';
+        separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' cliente com venda e sem rota cadastrada' : ' clientes com venda e sem rota cadastrada') : '';
         separate.hidden = !noRoute;
         for (const key of ['supervisor','seller']) {
             const name = get('route-kpi-' + key), value = get('route-kpi-' + key + '-value');
@@ -136,8 +136,8 @@ if (panel) {
             }
             const max = Math.max(0, ...[...groups.values()].map(x=>x.n));
             const leaders = [...groups.values()].filter(x=>x.n===max).map(x=>x.name).sort(collator.compare);
-            name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhum atendimento fora de rota';
-            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' atendimento' : ' atendimentos');
+            name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhuma venda fora de rota';
+            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' venda' : ' vendas');
         }
     };
 
@@ -163,7 +163,7 @@ if (panel) {
         head.append(el('span','',label),el('strong','',percent(off,total)));
         meter.style.width=(total ? 100*off/total : 0)+'%';
         fill.setAttribute('aria-hidden','true'); fill.append(meter);
-        row.append(head,fill,el('p','route-index-detail',total ? number(off)+' de '+number(total)+' atendimentos' : 'Sem atendimentos na apuração'));
+        row.append(head,fill,el('p','route-index-detail',total ? number(off)+' de '+number(total)+' vendas' : 'Sem vendas na apuração'));
         card.append(row);
     };
 
@@ -171,7 +171,7 @@ if (panel) {
     const sellerColumns=(name,data,byCount,max)=>{
         const card=metricCard((byCount ? 'Quantidade por vendedor · ' : 'Índice por vendedor · ')+name);
         if(!data.length){
-            card.append(el('p','route-index-detail','Sem atendimentos com esses filtros.'));
+            card.append(el('p','route-index-detail','Sem vendas com esses filtros.'));
             return card;
         }
         const chart=el('div','route-col-chart');
@@ -184,7 +184,7 @@ if (panel) {
         const viewport=el('div','route-col-scroll');
         viewport.tabIndex=0;
         viewport.setAttribute('role','region');
-        viewport.setAttribute('aria-label',(byCount ? 'Quantidade' : 'Índice')+' de atendimentos fora de rota da equipe de '+name);
+        viewport.setAttribute('aria-label',(byCount ? 'Quantidade' : 'Índice')+' de vendas fora de rota da equipe de '+name);
         const plots=el('ol','route-col-plots');
         for(const {name:seller,off,total} of data){
             const item=el('li','route-col-item');
@@ -195,7 +195,7 @@ if (panel) {
             bar.setAttribute('aria-hidden','true');
             stat.append(bar,el('strong','route-col-pct',byCount ? number(off) : percent(off,total)));
             plot.append(stat);
-            item.title=seller+': '+number(off)+' de '+number(total)+' atendimentos fora de rota';
+            item.title=seller+': '+number(off)+' de '+number(total)+' vendas fora de rota';
             item.append(plot,el('span','route-col-name',seller));
             plots.append(item);
         }
@@ -209,7 +209,7 @@ if (panel) {
         const section=el('section','grid gap-3');
         section.setAttribute('aria-labelledby','route-seller-mode-title');
         const toolbar=el('header','flex flex-wrap items-center justify-between gap-2');
-        const title=el('h3','text-sm font-semibold text-slate-200','Fora de rota por vendedor');
+        const title=el('h3','text-sm font-semibold text-slate-200','Vendas fora de rota por vendedor');
         title.id='route-seller-mode-title';
         const toggle=el('button','route-seller-mode','Por quantidade');
         toggle.type='button';
@@ -239,13 +239,13 @@ if (panel) {
         const counts=(rows)=>rows.reduce((a,g)=>({off:a.off+Number(g.fora),total:a.total+Number(g.total),unknown:a.unknown+Number(g.unknown)}),{off:0,total:0,unknown:0});
         const {unknown}=counts(groups);
         monthInfo.textContent=(data.lastDay ? formatMonth(data.month)+' · '+formatDate(data.firstDay)+' a '+formatDate(data.lastDay) : 'Não há carga classificável para o mês selecionado.')
-          +(unknown ? ' · '+number(unknown)+' atendimento(s) sem histórico suficiente, fora do cálculo.' : '');
+          +(unknown ? ' · '+number(unknown)+(unknown===1 ? ' venda' : ' vendas')+' sem histórico suficiente, fora do cálculo.' : '');
         const teams=[['GOMES','Gomes'],['RÔMULO','Rômulo']];
         const supervisors=teams.map(([code,name])=>[name,counts(groups.filter(g=>g.supervisor===code))]);
         const totalGrid=el('div','route-index-grid'), gauges=el('div','route-index-grid');
         for(const [name,{off,total}] of supervisors) {
             const kpi=metricCard(name+' · Fora de rota no mês');
-            kpi.append(el('strong','route-index-value',total ? number(off) : '—'), el('p','route-index-detail',total ? 'Atendimentos fora de rota' : 'Sem atendimentos na apuração'));
+            kpi.append(el('strong','route-index-value',total ? number(off) : '—'), el('p','route-index-detail',total ? 'Vendas fora de rota' : 'Sem vendas na apuração'));
             totalGrid.append(kpi);
             const gauge=metricCard('Índice do mês · '+name);
             addBar(gauge,'Fora de rota',off,total);
