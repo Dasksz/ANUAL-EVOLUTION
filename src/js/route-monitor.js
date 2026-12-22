@@ -105,12 +105,37 @@ if (panel) {
         prev.disabled = !page;
         next.disabled = start+size >= matches.length;
     };
+    const saleLabel = n => n.toLocaleString('pt-BR') + (n===1 ? ' venda' : ' vendas');
+    const noRouteLabel = n => n.toLocaleString('pt-BR') + (n===1 ? ' sem rota cadastrada' : ' sem rota cadastrada');
+    const renderUnregistered = entries => {
+        const detail = get('route-kpi-unregistered');
+        detail.replaceChildren();
+        detail.hidden = !entries.length;
+        if (!entries.length) return;
+        const header = el('div','flex flex-wrap items-center justify-between gap-2');
+        header.append(el('h3','text-sm font-semibold text-amber-200','Vendas sem rota cadastrada'),
+            el('span','rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200',saleLabel(entries.length)));
+        const list = el('ul','mt-3 max-h-64 divide-y divide-slate-700/60 overflow-y-auto');
+        list.setAttribute('aria-label','Clientes com vendas sem rota cadastrada');
+        const sorted = [...entries].sort((a,b) => collator.compare(a.seller,b.seller) ||
+            collator.compare(a.name,b.name) || collator.compare(a.day??'',b.day??''));
+        for (const r of sorted) {
+            const item = el('li','grid min-w-0 gap-2 py-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:items-center');
+            const client = el('div','min-w-0');
+            client.append(el('p','break-words text-sm font-semibold text-slate-100',[r.code,r.name].filter(Boolean).join(' · ')),
+                el('p','text-xs text-slate-400',[r.city,r.branches?.length ? 'Filial '+r.branches.join(' / ') : '',historical&&r.day ? formatDate(r.day) : ''].filter(Boolean).join(' · ')));
+            const owner = el('div','min-w-0 sm:text-right');
+            owner.append(el('p','break-words text-sm font-medium text-slate-200',r.seller||'Vendedor não identificado'),
+                el('p','text-xs text-slate-400',r.supervisor ? 'SV '+r.supervisor : 'Supervisor não identificado'));
+            item.append(client,owner);
+            list.append(item);
+        }
+        detail.append(header,list);
+    };
     const renderKpis = (inScope = () => true, loading = false) => {
-        const separate = get('route-kpi-unregistered');
         const source = monitor?.rows ?? [];
-        const filtered = source.filter(inScope);
-        const offRoute = filtered.filter(r => r.route === 'off-route');
-        const noRoute = filtered.length - offRoute.length;
+        const filtered = source.filter(inScope).filter(r => r.route==='off-route' || r.route==='unregistered');
+        const noRoute = filtered.filter(r => r.route==='unregistered');
         if (historyNote) {
             const n = monitor?.unknownOrders ?? 0;
             historyNote.textContent = historical && monitor?.ready && n
@@ -118,8 +143,7 @@ if (panel) {
               : '';
             historyNote.hidden = !historyNote.textContent;
         }
-        separate.textContent = noRoute ? noRoute.toLocaleString('pt-BR') + (noRoute === 1 ? ' cliente com venda e sem rota cadastrada' : ' clientes com venda e sem rota cadastrada') : '';
-        separate.hidden = !noRoute;
+        renderUnregistered(!loading && monitor?.ready && monitor.hasSales ? noRoute : []);
         for (const key of ['supervisor','seller']) {
             const name = get('route-kpi-' + key), value = get('route-kpi-' + key + '-value');
             value.textContent = '';
@@ -128,16 +152,25 @@ if (panel) {
                 continue;
             }
             const groups = new Map();
-            for (const r of offRoute) {
+            for (const r of filtered) {
                 const id = r[key + 'Code'];
-                const item = groups.get(id) ?? { name:r[key], n:0 };
+                const item = groups.get(id) ?? { name:r[key], n:0, unregistered:0 };
                 item.n++;
+                if(r.route==='unregistered') item.unregistered++;
                 groups.set(id,item);
             }
             const max = Math.max(0, ...[...groups.values()].map(x=>x.n));
-            const leaders = [...groups.values()].filter(x=>x.n===max).map(x=>x.name).sort(collator.compare);
-            name.textContent = leaders.length ? leaders.join(' · ') : 'Nenhuma venda fora de rota';
-            if (max) value.textContent = max.toLocaleString('pt-BR') + (max===1 ? ' venda' : ' vendas');
+            const leaders = [...groups.values()].filter(x=>x.n===max).sort((a,b)=>collator.compare(a.name,b.name));
+            name.textContent = leaders.length ? leaders.map(x=>x.name).join(' · ') : 'Nenhuma venda fora de rota';
+            if (max) {
+                value.textContent = saleLabel(max);
+                const affected = leaders.filter(x=>x.unregistered>0);
+                if (affected.length) {
+                    const label=leaders.length===1 ? 'Inclui '+noRouteLabel(affected[0].unregistered) :
+                        affected.map(x=>x.name+': '+noRouteLabel(x.unregistered)).join(' · ');
+                    value.append(el('span','mt-1 block text-xs font-normal text-amber-200',label));
+                }
+            }
         }
     };
 
