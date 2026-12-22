@@ -93,3 +93,24 @@ html[data-prime-christmas] body[data-app="evolution"] #top-navbar .evo-holiday-l
 @media(forced-colors:active) {
     html[data-prime-christmas] body[data-app="evolution"] #top-navbar .evo-holiday-lights { display:none; }
 }
+
+/* Tiny seasonal Santa hats on textual headings, without changing their typography. */
+html[data-prime-christmas] body[data-app="evolution"] #app-layout .evo-santa-letter {
+    position: relative;
+}
+html[data-prime-christmas] body[data-app="evolution"] #app-layout .evo-santa-letter::before {
+    content: "";
+    position: absolute;
+    top: -.53em;
+    left: -.24em;
+    width: 1.12em;
+    height: .80em;
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2034%22%3E%3Cpath%20d%3D%22M6%2024C8%2013%2014%204%2025%204c7%200%2013%204%2018%2011l-8%202c-3-3-5-4-8-4%203%204%204%207%204%2012z%22%20fill%3D%22%23df2937%22%20stroke%3D%22%23a01627%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M6%2024c7-2%2017-2%2026-1l1%205c0%202-1%203-3%203H7c-3%200-4-2-3-4z%22%20fill%3D%22%23fff%22%20stroke%3D%22%23d8e1ed%22%20stroke-width%3D%22.7%22%2F%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2215%22%20r%3D%224.8%22%20fill%3D%22%23fff%22%20stroke%3D%22%23d8e1ed%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+    transform: rotate(-12deg);
+    transform-origin: 36% 80%;
+    pointer-events: none;
+    z-index: 1;
+}
+@media(forced-colors:active) {
+    html[data-prime-christmas] body[data-app="evolution"] #app-layout .evo-santa-letter::before { display:none; }
+}
