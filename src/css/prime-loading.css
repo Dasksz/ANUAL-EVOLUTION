@@ -5,6 +5,7 @@ body[data-app="evolution"] {
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay) {
     --prime-loading-width: min(440px, 78vw, 74vh);
     --prime-loading-height: calc(var(--prime-loading-width) * .53);
+    --prime-loading-hold: 1s;
     position: fixed;
     inset: 0;
     display: flex !important;
@@ -42,16 +43,16 @@ body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay)::after 
 }
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay).hidden {
     visibility: hidden;
-    pointer-events: none;
-    transition: visibility 0s .62s;
+    pointer-events: auto;
+    transition: visibility 0s calc(var(--prime-loading-hold) + .62s);
 }
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay).hidden::before {
     transform: translateX(-101%);
-    transition: transform .62s cubic-bezier(.65,0,.24,1);
+    transition: transform .62s cubic-bezier(.65,0,.24,1) var(--prime-loading-hold);
 }
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay).hidden::after {
     transform: translateX(101%);
-    transition: transform .62s cubic-bezier(.65,0,.24,1);
+    transition: transform .62s cubic-bezier(.65,0,.24,1) var(--prime-loading-hold);
 }
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay) :is(.prime-loading-mark,.dashboard-loading-spinner) {
     position: absolute;
@@ -101,7 +102,7 @@ body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay) :is(.pr
 }
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay).hidden :is(.prime-loading-mark,.dashboard-loading-spinner,.prime-loading-status,.mt-2) {
     opacity: 0;
-    transition: opacity .23s ease;
+    transition: opacity .23s ease var(--prime-loading-hold);
 }
 body[data-app="evolution"] :is(#tela-loading,.dashboard-loading-overlay).hidden :is(.prime-loading-mark,.dashboard-loading-spinner)::after {
     animation: none;
