@@ -32,3 +32,64 @@ html[data-prime-christmas] body[data-app="evolution"]:has(#app-layout:not(.hidde
 @media(prefers-reduced-motion:reduce) {
     html[data-prime-christmas] body[data-app="evolution"] > .evo-snow { display:none !important; }
 }
+
+/* Warm Christmas fairy lights confined to the metallic top-bar decoration. */
+body[data-app="evolution"] #top-navbar .evo-holiday-lights { display:none; }
+html[data-prime-christmas] body[data-app="evolution"] #top-navbar .evo-holiday-lights {
+    display:block;
+    position:absolute;
+    top:2px;
+    right:clamp(3rem,7vw,6.5rem);
+    width:min(37vw,30rem);
+    height:32px;
+    pointer-events:none;
+    user-select:none;
+}
+.evo-holiday-lights .evo-light-wire {
+    position:absolute;
+    width:100%;
+    height:32px;
+    inset:0;
+    opacity:.65;
+}
+.evo-holiday-bulb {
+    position:absolute;
+    top:var(--hang);
+    left:var(--x);
+    width:clamp(5px,.55vw,8px);
+    height:clamp(8px,.8vw,11px);
+    border-radius:46% 46% 52% 52%;
+    background:var(--bulb);
+    color:var(--bulb);
+    transform:translateX(-50%);
+    box-shadow:0 0 6px currentColor,0 0 13px currentColor;
+    animation:prime-holiday-twinkle var(--twinkle) ease-in-out var(--phase) infinite;
+}
+.evo-holiday-bulb::before {
+    content:"";
+    position:absolute;
+    top:-3px;
+    left:20%;
+    width:60%;
+    height:3px;
+    border-radius:2px 2px 0 0;
+    background:#8491a0;
+}
+@keyframes prime-holiday-twinkle {
+    0%,100% { opacity:.40; filter:brightness(.76); }
+    48%,58% { opacity:.94; filter:brightness(1.16); }
+}
+@media(max-width:640px) {
+    html[data-prime-christmas] body[data-app="evolution"] #top-navbar .evo-holiday-lights {
+        width:min(31vw,14rem);
+        right:3rem;
+        top:3px;
+    }
+    .evo-holiday-bulb { width:4px; height:7px; box-shadow:0 0 5px currentColor; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .evo-holiday-bulb { animation:none; opacity:.78; filter:none; }
+}
+@media(forced-colors:active) {
+    html[data-prime-christmas] body[data-app="evolution"] #top-navbar .evo-holiday-lights { display:none; }
+}
