@@ -2,7 +2,7 @@
 (() => {
     const root=document.getElementById('app-layout');
     if (!root) return;
-    const selector='h1,h2,h3,h4';
+    const selector='h1';
     const mark='evo-santa-letter';
     const isSeason=()=>document.documentElement.hasAttribute('data-prime-christmas');
     const pending=new Set();
