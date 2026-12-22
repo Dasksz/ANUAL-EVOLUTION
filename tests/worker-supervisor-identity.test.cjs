@@ -16,6 +16,18 @@ function sale(code, vendor, client, overrides = {}) {
     NUMPED: client, PRODUTO: '1', CODFOR: '707', TIPOVENDA: '1',
     VLVENDA: '100', QTVENDA: '1', ...overrides };
 }
+// The real uploader now requires the 354 workbook for current sales/client imports.
+const routeFile = { name: '354.xlsx', arrayBuffer: async () => new ArrayBuffer(0) };
+const XLSX = {
+  read: () => ({ SheetNames: ['Rotas'], Sheets: { Rotas: {
+    '!ref': 'A1:L1', B1:{v:100}, C1:{v:1000}, D1:{v:'CLIENTE A'},
+    H1:{v:3}, J1:{v:'QUARTA'}, L1:{v:'2026-12-23'}
+  } } }),
+  utils: {
+    decode_range: () => ({s:{r:0,c:0},e:{r:0,c:11}}),
+    encode_cell: ({r,c}) => String.fromCharCode(65+c)+(r+1)
+  }
+};
 async function runWorker(data) {
   const messages = [];
   class FileReader {
@@ -24,9 +36,9 @@ async function runWorker(data) {
     }
   }
   const self = { importScripts() {}, crypto: webcrypto, postMessage(m) { messages.push(m); } };
-  const context = vm.createContext({ self, FileReader, TextEncoder, TextDecoder, console });
+  const context = vm.createContext({ self, FileReader, TextEncoder, TextDecoder, console, XLSX });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/worker.js'), 'utf8'), context);
-  await self.onmessage({ data: { cityBranchMap: {}, ...data } });
+  await self.onmessage({ data: { cityBranchMap: {}, routeFile, ...data } });
   const error = messages.find(m => m.type === 'error');
   assert.equal(error, undefined, error?.message);
   return JSON.parse(JSON.stringify(messages.find(m => m.type === 'result').data));

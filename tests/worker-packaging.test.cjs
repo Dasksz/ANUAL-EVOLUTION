@@ -9,6 +9,18 @@ function csv(name, rows) {
   const keys = [...new Set(rows.flatMap(Object.keys))];
   return {name, text:[keys.join(';'), ...rows.map(r=>keys.map(k=>r[k] ?? '').join(';'))].join('\n')};
 }
+// The real uploader now requires the 354 workbook for current sales/client imports.
+const routeFile = { name: '354.xlsx', arrayBuffer: async () => new ArrayBuffer(0) };
+const XLSX = {
+  read: () => ({ SheetNames: ['Rotas'], Sheets: { Rotas: {
+    '!ref': 'A1:L1', B1:{v:100}, C1:{v:1000}, D1:{v:'CLIENTE A'},
+    H1:{v:3}, J1:{v:'QUARTA'}, L1:{v:'2026-12-23'}
+  } } }),
+  utils: {
+    decode_range: () => ({s:{r:0,c:0},e:{r:0,c:11}}),
+    encode_cell: ({r,c}) => String.fromCharCode(65+c)+(r+1)
+  }
+};
 async function run(data) {
   const messages=[];
   class FileReader {
@@ -16,8 +28,8 @@ async function run(data) {
   }
   const self={importScripts(){},crypto:webcrypto,postMessage(m){messages.push(m);}};
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/js/worker.js'),'utf8'),
-    vm.createContext({self,FileReader,TextEncoder,TextDecoder,console}));
-  await self.onmessage({data:{cityBranchMap:{},...data}});
+    vm.createContext({self,FileReader,TextEncoder,TextDecoder,console,XLSX}));
+  await self.onmessage({data:{cityBranchMap:{},routeFile,...data}});
   return {error:messages.find(m=>m.type==='error'), data:messages.find(m=>m.type==='result')?.data};
 }
 const sale={CODSUPERVISOR:'12',SUPERV:'TIAGO',CODUSUR:'100',NOME:'VENDEDOR',CODCLI:'1000',
@@ -65,3 +77,9 @@ test('no unit stock does not require a product spreadsheet',async()=>{
 });
 
 
+
+test('current-month sales still require the routing workbook',async()=>{
+  const {error,data}=await run({salesCurrMonthFile:csv('sales.csv',[sale]),routeFile:null});
+  assert.match(error.message,/arquivo obrigatório Roteirização/);
+  assert.equal(data,undefined);
+});

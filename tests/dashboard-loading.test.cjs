@@ -44,6 +44,8 @@ async function run() {
   const pending = [], rendered = [];
   const race = vm.createContext({ AppLog: log, Date, Promise,
     mainDashboardRequest: 0, lastDashboardData: null,
+    cityPopulationTable: null, createCityPopulationTable: () => ({setFilters() {}}),
+    document: {getElementById: () => null},
     checkDataVersion: async () => {},
     getCurrentFilters: () => ({p_filial:[]}), generateCacheKey: () => 'test',
     getFromCache: async () => null,
