@@ -210,6 +210,19 @@
 
     <link rel="stylesheet" href="src/css/evolution-visual.css?v=20261214-loading-palette">
     <link rel="stylesheet" href="src/css/prime-loading.css?v=20261222-logo-hold">
+    <link rel="stylesheet" href="src/css/prime-christmas.css?v=20261222-snow">
+    <script>
+        // The original lines return automatically after Christmas, in Bahia time.
+        (() => {
+            const calendar = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'});
+            const update = () => {
+                const parts = Object.fromEntries(calendar.formatToParts(new Date()).map(p=>[p.type,p.value]));
+                document.documentElement.toggleAttribute('data-prime-christmas',parts.year==='2026' && parts.month==='12' && Number(parts.day)>=22 && Number(parts.day)<=25);
+            };
+            update();
+            setInterval(update,60000);
+        })();
+    </script>
     <link rel="stylesheet" href="src/css/navigation-rail.css?v=20261214-install">
     <link rel="stylesheet" href="src/css/evolution-mobile.css?v=20261214-mobile">
     <script src="src/js/evolution-mobile.js?v=20261214-mobile" defer></script>
@@ -223,6 +236,34 @@
         <div class="line"></div>
         <div class="line"></div>
         <div class="line"></div>
+    </div>
+
+    <!-- Seasonal snow (decorative, never intercepts input) -->
+    <div class="evo-snow" aria-hidden="true">
+        <span class="evo-snowflake" style="--x:3%;--size:12px;--fall:28s;--delay:-9s;--alpha:0.45;--drift:22px"></span>
+        <span class="evo-snowflake" style="--x:8%;--size:8px;--fall:31s;--delay:-24s;--alpha:0.32;--drift:-14px"></span>
+        <span class="evo-snowflake" style="--x:13%;--size:16px;--fall:36s;--delay:-13s;--alpha:0.50;--drift:32px"></span>
+        <span class="evo-snowflake" style="--x:18%;--size:10px;--fall:29s;--delay:-21s;--alpha:0.34;--drift:-18px"></span>
+        <span class="evo-snowflake" style="--x:23%;--size:13px;--fall:34s;--delay:-5s;--alpha:0.41;--drift:28px"></span>
+        <span class="evo-snowflake" style="--x:28%;--size:7px;--fall:26s;--delay:-17s;--alpha:0.38;--drift:-16px"></span>
+        <span class="evo-snowflake" style="--x:33%;--size:17px;--fall:38s;--delay:-31s;--alpha:0.48;--drift:-24px"></span>
+        <span class="evo-snowflake" style="--x:38%;--size:9px;--fall:29s;--delay:-2s;--alpha:0.41;--drift:18px"></span>
+        <span class="evo-snowflake" style="--x:43%;--size:12px;--fall:33s;--delay:-15s;--alpha:0.38;--drift:26px"></span>
+        <span class="evo-snowflake" style="--x:48%;--size:8px;--fall:31s;--delay:-24s;--alpha:0.35;--drift:-21px"></span>
+        <span class="evo-snowflake" style="--x:53%;--size:15px;--fall:36s;--delay:-8s;--alpha:0.43;--drift:23px"></span>
+        <span class="evo-snowflake" style="--x:58%;--size:10px;--fall:30s;--delay:-20s;--alpha:0.45;--drift:-14px"></span>
+        <span class="evo-snowflake" style="--x:63%;--size:18px;--fall:40s;--delay:-16s;--alpha:0.46;--drift:31px"></span>
+        <span class="evo-snowflake" style="--x:68%;--size:8px;--fall:27s;--delay:-3s;--alpha:0.35;--drift:-17px"></span>
+        <span class="evo-snowflake" style="--x:73%;--size:13px;--fall:35s;--delay:-28s;--alpha:0.45;--drift:24px"></span>
+        <span class="evo-snowflake" style="--x:78%;--size:9px;--fall:31s;--delay:-14s;--alpha:0.42;--drift:-18px"></span>
+        <span class="evo-snowflake" style="--x:83%;--size:15px;--fall:37s;--delay:-11s;--alpha:0.48;--drift:-27px"></span>
+        <span class="evo-snowflake" style="--x:88%;--size:11px;--fall:29s;--delay:-19s;--alpha:0.35;--drift:20px"></span>
+        <span class="evo-snowflake" style="--x:93%;--size:17px;--fall:39s;--delay:-26s;--alpha:0.45;--drift:-23px"></span>
+        <span class="evo-snowflake" style="--x:97%;--size:10px;--fall:32s;--delay:-7s;--alpha:0.43;--drift:-25px"></span>
+        <span class="evo-snowflake" style="--x:6%;--size:6px;--fall:25s;--delay:-22s;--alpha:0.25;--drift:16px"></span>
+        <span class="evo-snowflake" style="--x:30%;--size:9px;--fall:32s;--delay:-28s;--alpha:0.38;--drift:22px"></span>
+        <span class="evo-snowflake" style="--x:70%;--size:11px;--fall:34s;--delay:-9s;--alpha:0.32;--drift:-24px"></span>
+        <span class="evo-snowflake" style="--x:91%;--size:7px;--fall:26s;--delay:-2s;--alpha:0.38;--drift:15px"></span>
     </div>
 
     <!-- Tela de Login (New Design) -->
