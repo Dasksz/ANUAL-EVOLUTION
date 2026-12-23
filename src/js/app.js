@@ -28,8 +28,21 @@ let estrelasQtdMarcas = 0;
 
 
     // --- Loading Helpers ---
+    // Only a genuine panel navigation may open the full-screen Prime curtain.
+    // Filter refreshes still fetch and render their data without covering the view.
+    let navigationLoadingTarget = null;
+    let lastNavigationView = null;
+    const panelLoadingTargets = {
+        dashboard: 'main-dashboard-view', city: 'city-view', boxes: 'boxes-view',
+        branch: 'branch-view', comparison: 'comparison-view',
+        innovations: 'innovations-month-view', estrelas: 'estrelas-view',
+        agenda: 'agenda-view', 'loja-perfeita': 'loja-perfeita-view', jbp: 'jbp-view'
+    };
+
     window.showDashboardLoading = function(targetId = 'main-dashboard-view', loadingText = '') {
+        if (navigationLoadingTarget !== targetId) return;
         const container = document.getElementById(targetId);
+        if (!container || container.classList.contains('hidden')) return;
         let overlay = document.getElementById('dashboard-loading-overlay');
 
         // If overlay exists but is in a different container, move it
@@ -63,9 +76,9 @@ let estrelasQtdMarcas = 0;
         }
     }
 
-    window.hideDashboardLoading = function() {
+    window.hideDashboardLoading = function(targetId = 'main-dashboard-view') {
         const overlay = document.getElementById('dashboard-loading-overlay');
-        if (overlay) overlay.classList.add('hidden');
+        if (overlay?.parentElement?.id === targetId) overlay.classList.add('hidden');
     }
 
 // Modal functions
@@ -2172,6 +2185,13 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         }
         currentActiveView = view;
 
+        const changedPanel = lastNavigationView !== view;
+        lastNavigationView = view;
+        if (changedPanel) {
+            // Remove the prior panel's curtain, including any unfinished reveal.
+            document.getElementById('dashboard-loading-overlay')?.remove();
+        }
+
         // Sync Hash to ensure navigation consistency
         try {
             if (window.location.hash !== '#' + view) {
@@ -2183,6 +2203,8 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
 
         resetViews();
 
+        navigationLoadingTarget = changedPanel ? panelLoadingTargets[view] ?? null : null;
+        try {
         switch (view) {
             case 'commercial-contacts':
                 commercialContactsView?.classList.remove('hidden');
@@ -2193,6 +2215,9 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
                 setActiveNavLink(navDashboardBtn);
                 if (!isMainDashboardInitialized) {
                     initDashboard();
+                } else if (changedPanel) {
+                    window.showDashboardLoading();
+                    window.hideDashboardLoading();
                 }
                 break;
             case 'planning':
@@ -2297,6 +2322,11 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
                     initDashboard();
                 }
                 break;
+        }
+        } finally {
+            // Scope lasts only through the synchronous navigation dispatch.
+            // Async re-assertions and filter callbacks cannot reopen the curtain.
+            navigationLoadingTarget = null;
         }
     }
 
@@ -3575,14 +3605,14 @@ async function loadBoxesView() {
             if (data) saveToCache(cacheKey, data);
         }
 
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('boxes-view');
         if (data) renderBoxesDashboard(data);
     } catch (e) {
         AppLog.error('Error in loadBoxesView:', e);
         window.showToast('error', 'Não foi possível carregar os dados de caixas. Tente novamente.');
     } finally {
         isBoxesViewLoading = false;
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('boxes-view');
     }
 }
 
@@ -5746,7 +5776,7 @@ const body = document.getElementById('city-segmentation-table-body');
 
         const { data, error } = await supabase.rpc('get_city_view_data', filters);
         
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('city-view');
 
         if(error) { AppLog.error(error); return; }
 
@@ -6104,7 +6134,7 @@ const body = document.getElementById('city-segmentation-table-body');
             AppLog.error("Erro geral no fetch de filiais:", e);
         }
         
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('branch-view');
         if (branchDataMap) {
             renderBranchDashboard(branchDataMap, selectedYear, selectedMonth);
         }
@@ -7740,7 +7770,7 @@ Valor: ${formatValue(item.valor, indicator)}`;
 
                 if (error) {
                     AppLog.error("RPC Error:", error);
-                    window.hideDashboardLoading();
+                    window.hideDashboardLoading('comparison-view');
                     if (error.message.includes('function get_comparison_view_data') && error.message.includes('does not exist')) {
                         window.showToast('error', "A função 'get_comparison_view_data' não foi encontrada no banco de dados. \n\nPor favor, execute o script 'sql/fix_comparison_view_quotes_inativo.sql' no Supabase SQL Editor para corrigir isso.");
                     }
@@ -7762,7 +7792,7 @@ Valor: ${formatValue(item.valor, indicator)}`;
             // Render Table
             renderSupervisorTable(metrics.supervisorData);
 
-            window.hideDashboardLoading();
+            window.hideDashboardLoading('comparison-view');
         }
         window.loadComparisonView = loadComparisonView;
 
@@ -8382,14 +8412,14 @@ async function updateInnovationsMonthView() {
 
             if (error) {
                 AppLog.error('Error fetching innovations:', error);
-                window.hideDashboardLoading();
+                window.hideDashboardLoading('innovations-month-view');
                 return;
             }
             data = rpcData;
             saveToCache(cacheKey, data);
         } catch (err) {
             AppLog.error('Exception fetching innovations:', err);
-            window.hideDashboardLoading();
+            window.hideDashboardLoading('innovations-month-view');
             return;
         }
     }
@@ -8407,13 +8437,13 @@ async function updateInnovationsMonthView() {
                 } catch(e) {
                     AppLog.error('Error in table:', e);
                 } finally {
-                    window.hideDashboardLoading();
+                    window.hideDashboardLoading('innovations-month-view');
                 }
             }, 10);
         });
     } catch (err) {
         AppLog.error('Error rendering innovations:', err);
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('innovations-month-view');
     }
 }
 
@@ -8863,7 +8893,7 @@ const setupInnovationsFilters = async () => {
     }
 
     if (!filterData) {
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('innovations-month-view');
         return;
     }
 
@@ -8931,9 +8961,6 @@ const setupInnovationsFilters = async () => {
     } catch (e) {
         AppLog.error("Error loading inovacoes categories", e);
     }
-    
-    window.hideDashboardLoading();
-
     
     const lpSupervisorBtn = document.getElementById("lp-supervisor-filter-btn");
     const lpSupervisorDropdown = document.getElementById("lp-supervisor-filter-dropdown");
@@ -9299,7 +9326,7 @@ async function updateLojaPerfeitaView() {
 
         if (error) {
             AppLog.error('Error fetching Loja Perfeita data:', error);
-            window.hideDashboardLoading();
+            window.hideDashboardLoading('loja-perfeita-view');
             return;
         }
 
@@ -9310,7 +9337,7 @@ async function updateLojaPerfeitaView() {
     } catch (err) {
         AppLog.error('Exception fetching Loja Perfeita data:', err);
     } finally {
-        window.hideDashboardLoading();
+        window.hideDashboardLoading('loja-perfeita-view');
     }
 }
 
@@ -10017,8 +10044,6 @@ const setupEstrelasFilters = async () => {
     if (isEstrelasInitialized) return;
 
 
-    const overlay = document.getElementById("dashboard-loading-overlay");
-
     const filters = {
         p_ano: null,
         p_mes: null,
@@ -10041,7 +10066,7 @@ const setupEstrelasFilters = async () => {
     }
 
     if (!filterData) {
-        if (overlay) overlay.classList.add('hidden');
+        window.hideDashboardLoading('estrelas-view');
         return;
     }
 
@@ -10102,7 +10127,6 @@ const setupEstrelasFilters = async () => {
         window.setupDefaultMultiSelect(estrelasCategoriaFilterBtn, estrelasCategoriaFilterDropdown, estrelasCategoriaFilterList, filterData.categorias || [], estrelasSelectedCategorias, estrelasCategoriaFilterSearch);
     }
 
-    if (overlay) overlay.classList.add('hidden');
     isEstrelasInitialized = true;
 };
 
@@ -10245,7 +10269,7 @@ async function updateEstrelasView() {
         AppLog.error("Erro ao carregar dados de KPIs Estrelas:", err);
         // Optionally show a toast error
     } finally {
-        if (request === estrelasRequest) window.hideDashboardLoading();
+        if (request === estrelasRequest) window.hideDashboardLoading('estrelas-view');
     }
 }
 
@@ -11033,8 +11057,7 @@ async function updateAgendaView() {
     } catch (err) {
         AppLog.error("Erro ao carregar dados da Agenda:", err);
     } finally {
-        const overlay = document.getElementById('dashboard-loading-overlay');
-        if (overlay) overlay.classList.add('hidden');
+        window.hideDashboardLoading('agenda-view');
     }
 }
 
