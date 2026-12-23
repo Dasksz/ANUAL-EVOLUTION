@@ -372,7 +372,25 @@ if (panel) {
     attendedOnly?.addEventListener('change',()=>{page=0;render()});
     form.addEventListener('submit',e=>e.preventDefault());
     monthInput?.addEventListener('change',load);
-    form.addEventListener('input',e=>{if(e.target!==monthInput){page=0;render();clearTimeout(metricTimer);++metricSeq;metricAbort?.abort();monthBox.setAttribute('aria-busy','true');metricTimer=setTimeout(()=>void fetchMonthly({updateOptions:true}),220)}});
+    const applyFilters = () => {
+        page=0;
+        render();
+        clearTimeout(metricTimer);
+        ++metricSeq;
+        metricAbort?.abort();
+        monthBox.setAttribute('aria-busy','true');
+        metricTimer=setTimeout(()=>void fetchMonthly({updateOptions:true}),220);
+    };
+    form.addEventListener('input',e=>{if(e.target!==monthInput) applyFilters()});
+    get('route-monitor-clear')?.addEventListener('click',()=>{
+        const changedMonth=Boolean(monthInput.value);
+        monthInput.value='';
+        for(const key of ['filial','cidade','supervisor','vendedor','cliente']) filters[key].value='';
+        if(attendedOnly) attendedOnly.checked=false;
+        page=0;
+        if(changedMonth) void load();
+        else applyFilters();
+    });
 
     prev.addEventListener('click',()=>{if(page>0){page--;render()}});
     next.addEventListener('click',()=>{page++;render()});
