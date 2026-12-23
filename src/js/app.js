@@ -1,7 +1,7 @@
 import { createCityPopulationTable } from './city-population.mjs?v=20261221';
 import { changedDimensionRows, clientSummaryNeedsRefresh } from './dimension-sync.mjs?v=20261103-1';
 import { createPlanningPanel } from './planning.mjs?v=20261110-financial-pdf';
-import { createCommercialHealthPanel } from './commercial-health.mjs?v=20261106-health-suppliers';
+import { createCommercialHealthPanel } from './commercial-health.mjs?v=20261223-health-categories';
 import { createExpensePanel } from './expenses.mjs?v=20261218-sync-status';
 import { installNavigationRail } from './navigation-rail.mjs?v=20261211';
 import { startRefreshProgress } from './refresh-progress.mjs?v=20261023-compact';

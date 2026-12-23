@@ -26,7 +26,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 test('competence selection reads the database RPC and changes all periods and exports',async t=>{
  const oct=data(),nov={...data(),competence:'2026-11',availableMonths:['2026-11','2026-10'],periods:['2026-06','2026-07','2026-08','2026-09','2026-10','2026-11']};
  const h=harness(t,[oct,nov]);let filename;h.win.jspdf={jsPDF:class{setFontSize(){}text(){}autoTable(){}save(n){filename=n;}}};
- h.panel.activate();await tick();assert.equal(h.calls[0].name,'get_commercial_health_month_v2');assert.equal(h.calls[0].args.p_month,null);
+ h.panel.activate();await tick();assert.equal(h.calls[0].name,'get_commercial_health_month_v3');assert.equal(h.calls[0].args.p_month,null);
  assert.equal(h.els.get('month').value,'2026-10');assert.ok(!h.els.get('month').innerHTML.includes('Mês mais recente'));assert.match(h.els.get('month').innerHTML,/2026-09/);h.els.get('month').value='2026-11';h.els.get('month').fire('change');
  assert.equal(h.els.get('csv').disabled,true);await tick();assert.equal(h.calls[1].args.p_month,'2026-11');
  assert.match(h.els.get('period').textContent,/nov/);h.els.get('pdf').click();assert.equal(filename,'Saude_Comercial_2026-11.pdf');
@@ -37,7 +37,7 @@ test('changing competence cannot reuse another month SKU cache or accept a late 
  assert.ok(!h.els.get('rows').innerHTML.includes('Cliente 99'));
  h.responses.push(mixFixture());h.root.fire('click',{target:{closest:sel=>sel==='[data-client]'?{dataset:{client:'1'}}:null}});
  h.root.fire('click',{target:{closest:sel=>sel==='[data-ch-mix]'?{dataset:{chMix:'previous'}}:null}});await tick();
- assert.equal(h.calls.at(-1).name,'get_commercial_health_mix_month_v2');assert.equal(h.calls.at(-1).args.p_month,'2026-10');
+ assert.equal(h.calls.at(-1).name,'get_commercial_health_mix_month_v3');assert.equal(h.calls.at(-1).args.p_month,'2026-10');
 });
 test('failed month reads cannot export the previous month and selecting another month recovers',async t=>{
  const h=harness(t,[data(),{error:Error('offline')},{...data(),competence:'2026-11',availableMonths:['2026-11','2026-10'],periods:['2026-06','2026-07','2026-08','2026-09','2026-10','2026-11']}]);
@@ -207,4 +207,23 @@ test('a valid supplier with no matching sales shows zero clients instead of stal
  h.els.get('supplier').value='foods';h.els.get('supplier').fire('change');await tick();
  assert.equal(h.els.get('count-0').textContent,'0');assert.match(h.els.get('rows').innerHTML,/Nenhum cliente encontrado/);
  assert.equal(h.els.get('error').hidden,true);assert.equal(h.els.get('csv').disabled,true);assert.equal(h.els.get('pdf').disabled,true);
+});
+
+test('category and supplier intersect, recalculate cards and preserve selected scope in details and exports',async t=>{
+ const base={...data(),category:'all',availableCategories:['CHEETOS','TODDY']};
+ const toddy={...base,category:'TODDY',supplier:'all',rows:[row(7,'CRÍTICO')]};
+ const both={...toddy,supplier:'foods',rows:[row(8,'ANALISAR')]};
+ const h=harness(t,[base,toddy,both,{...mixFixture(),supplier:'foods',category:'TODDY'},base]);let title,filename;
+ h.win.jspdf={jsPDF:class{setFontSize(){}text(text,x,y){if(y===16)title=text;}autoTable(){}save(n){filename=n;}}};
+ h.panel.activate();await tick();assert.match(h.els.get('category').innerHTML,/TODDY/);
+ h.els.get('category').value='TODDY';h.els.get('category').fire('change');assert.equal(h.els.get('pdf').disabled,true);await tick();
+ assert.equal(h.calls.at(-1).args.p_category,'TODDY');assert.match(h.els.get('rows').innerHTML,/Cliente 7/);
+ h.els.get('supplier').value='foods';h.els.get('supplier').fire('change');await tick();
+ assert.equal(h.calls.at(-1).args.p_supplier,'foods');assert.equal(h.calls.at(-1).args.p_category,'TODDY');assert.equal(h.els.get('count-1').textContent,'1');
+ h.els.get('pdf').click();assert.match(title,/Foods · TODDY/);assert.match(filename,/_foods_TODDY.pdf$/);
+ assert.match(csvText(both.rows,periods,'foods','TODDY'),/"TODDY"/);
+ h.root.fire('click',{target:{closest:sel=>sel==='[data-client]'?{dataset:{client:'8'}}:null}});
+ h.root.fire('click',{target:{closest:sel=>sel==='[data-ch-mix]'?{dataset:{chMix:'history'}}:null}});await tick();
+ assert.equal(h.calls.at(-1).args.p_category,'TODDY');assert.equal(h.calls.at(-1).args.p_supplier,'foods');
+ h.els.get('clear').click();await tick();assert.equal(h.calls.at(-1).args.p_category,'all');assert.equal(h.calls.at(-1).args.p_supplier,'all');
 });
