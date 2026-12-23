@@ -5314,7 +5314,7 @@ async function fetchDashboardData(filters, isBackground = false, forceRefresh = 
             { name: '% Perda', key: 'perc_perda', allowNull: true, fmt: v => v !== null ? `${formatPercentage(v, 1)}` : '-' },
             { name: 'DEVOLUÇÃO', key: 'devolucao', isRed: true, fmt: v => formatCurrency(v) },
             { name: '% Devolução', key: 'perc_devolucao', allowNull: true, fmt: v => v !== null ? `${formatPercentage(v, 1)}` : '-' },
-            { name: 'TON VENDIDA', key: 'peso', fmt: v => `${(v/1000).toFixed(2)} Kg` }
+            { name: 'TON VENDIDA', key: 'peso', fmt: v => `${formatNumber(Number(v) / 1000, 2)} t` }
         ];
 
         // ⚡ Bolt Optimization: Use single innerHTML assignment instead of verbose document.createElement in loop
