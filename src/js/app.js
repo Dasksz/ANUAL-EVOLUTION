@@ -2682,7 +2682,7 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
         }
         statusText.textContent = 'Processando...';
         
-        const worker = new Worker('src/js/worker.js?v=20261218-route-history');
+        const worker = new Worker('src/js/worker.js?v=20261224-estrelas-rounding');
         // Pass files, city map, and conditionally fetched clients
         worker.postMessage({ ...files, cityBranchMap, existingClientsMap, existingProductsMap });
 
@@ -2694,6 +2694,26 @@ let jbpTrendInfo = { allowed: false, factor: 1, month_index: 11 };
             } else if (type === 'result') {
                 statusText.textContent = 'Upload...';
                 try {
+                    // A previous load may contain vendors missing from this file.
+                    // Refuse to retain a positive target outside the reconciled set.
+                    // Validate before any write; a zero-goal row can explicitly retire it.
+                    if (data.metaEstrelas?.length) {
+                        const { ano, mes } = data.metaEstrelas[0];
+                        const filiais = [...new Set(data.metaEstrelas.map(r => r.filial))];
+                        const uploadedKeys = new Set(data.metaEstrelas.map(r => `${r.filial}/${r.cod_rca}`));
+                        const { data: currentTargets, error: targetErr } = await supabase
+                            .from('meta_estrelas')
+                            .select('filial,cod_rca,calibracao_pos')
+                            .eq('ano', ano).eq('mes', mes).in('filial', filiais);
+                        if (targetErr) throw new Error('Erro ao validar metas Estrelas existentes: ' + targetErr.message);
+                        const missing = (currentTargets || []).filter(r =>
+                            Number(r.calibracao_pos) !== 0 && !uploadedKeys.has(`${r.filial}/${r.cod_rca}`));
+                        if (missing.length) {
+                            throw new Error('Metas Estrelas: a planilha não inclui RCAs com meta já gravada: ' +
+                                missing.map(r => `${r.cod_rca} (filial ${r.filial})`).join(', ') +
+                                '. Inclua as linhas com as metas corretas (zero, se necessário) antes de importar.');
+                        }
+                    }
                     // 1. Insert New Cities if any
                     if (data.newCities && data.newCities.length > 0) {
                         statusText.textContent = 'Atualizando Cidades...';

@@ -521,48 +521,122 @@ const processSalesData = (rawData, clientMap, productMasterMap) => {
 // ------------------------------------------------------------------
 // METAS ESTRELAS PROCESSING
 // ------------------------------------------------------------------
+// Parse exact non-negative integers, including displayed Brazilian thousands separators.
+// Missing cached formula results are invalid, not zero.
+function estrelasInteger(value, label) {
+  let number = value;
+  if (typeof value === "string") {
+    const s = value.trim();
+    if (!s) throw new Error(`Metas Estrelas: ${label} não informado.`);
+    if (/^\d{1,3}(?:\.\d{3})+(?:,0+)?$/.test(s)) {
+      number = Number(s.replace(/\./g, "").replace(",", "."));
+    } else if (/^\d+(?:[.,]0+)?$/.test(s)) {
+      number = Number(s.replace(",", "."));
+    } else {
+      throw new Error(`Metas Estrelas: ${label} inválido (${s}).`);
+    }
+  }
+  if (!Number.isSafeInteger(number) || number < 0 || number > 2147483647) {
+    throw new Error(`Metas Estrelas: ${label} deve ser um inteiro não negativo.`);
+  }
+  return number;
+}
+
 function processMetasEstrelas(data, mes, ano) {
   const results = [];
+  const totals = new Map();
+  const groups = new Map();
+  const seen = new Set();
+  const month = estrelasInteger(mes, "mês");
+  const year = estrelasInteger(ano, "ano");
+  if (month < 1 || month > 12 || year < 2000 || year > 9998) {
+    throw new Error("Metas Estrelas: período inválido.");
+  }
+
+  const field = (row, name) => {
+    const key = Object.keys(row).find(k => clientHeaderKey(k) === clientHeaderKey(name));
+    return key === undefined ? undefined : row[key];
+  };
+  const parseDecimal = (val) => {
+    if (!val) return 0;
+    if (typeof val === "number") return val;
+    return parseFloat(String(val).replace(",", ".")) || 0;
+  };
+
   for (const row of data) {
-    // Ignore lines that don't have FILIAL or have "Total" in it
-    if (!row["FILIAL"]) continue;
-    const filialStr = String(row["FILIAL"]).trim().toUpperCase();
-    if (filialStr.includes("TOTAL")) continue;
+    const rawBranch = String(field(row, "FILIAL") ?? "").trim().toUpperCase();
+    if (!rawBranch) continue;
+    const match = rawBranch.match(/^(?:(TOTAL)\s*(?:FILIAL\s*)?|FILIAL\s*)?(\d+)$/);
+    if (!match) {
+      // Decorative rows without a branch are ignored; ambiguous branch labels are not.
+      if (/TOTAL/.test(rawBranch) && !/\d/.test(rawBranch)) continue;
+      throw new Error(`Metas Estrelas: filial inválida (${rawBranch}).`);
+    }
+    const filial = estrelasInteger(match[2], "filial");
+    if (!filial) throw new Error("Metas Estrelas: filial inválida.");
+    if (match[1]) {
+      if (totals.has(filial)) throw new Error(`Metas Estrelas: Total ${filial} duplicado.`);
+      totals.set(filial, estrelasInteger(field(row, "Calibração Pos"), `meta total da filial ${filial}`));
+      continue;
+    }
+    const code = estrelasInteger(field(row, "Cod"), `RCA da filial ${filial}`);
+    if (!code) throw new Error(`Metas Estrelas: RCA inválido na filial ${filial}.`);
+    const key = `${filial}/${code}`;
+    if (seen.has(key)) throw new Error(`Metas Estrelas: RCA ${code} duplicado na filial ${filial}.`);
+    seen.add(key);
 
-    // Extract only numbers from FILIAL just in case it still says "FILIAL 5"
-    const filialMatch = filialStr.match(/\d+/);
-    const filial = filialMatch ? parseInt(filialMatch[0], 10) : null;
-
-    const codRca = parseInt(row["Cod"], 10);
-
-    if (!filial || isNaN(codRca)) continue;
-
-    const calcPos =
-      parseInt(row["Calibração Pos"] || row["Calibração Pos "], 10) || 0;
-
-    // Parse float numbers replacing comma with dot
-    const parseDecimal = (val) => {
-      if (!val) return 0;
-      if (typeof val === "number") return val;
-      return parseFloat(String(val).replace(",", ".")) || 0;
+    const result = {
+      filial,
+      cod_rca: code,
+      calibracao_salty: parseDecimal(field(row, "Calibração Salty")),
+      calibracao_foods: parseDecimal(field(row, "Calibração Foods")),
+      calibracao_pos: estrelasInteger(field(row, "Calibração Pos"), `calibração do RCA ${code} (filial ${filial})`),
+      mes: month,
+      ano: year,
     };
+    results.push(result);
+    if (!groups.has(filial)) groups.set(filial, []);
+    groups.get(filial).push({ result, weight: field(row, "Meta Pos Salty") });
+  }
 
-    const calcFoods = parseDecimal(
-      row["Calibração Foods"] || row["Calibração Foods "],
-    );
-    const calcSalty = parseDecimal(
-      row["Calibração Salty"] || row["Calibração Salty "],
-    );
+  if (!results.length) throw new Error("Metas Estrelas: nenhuma meta de vendedor encontrada.");
+  for (const filial of totals.keys()) {
+    if (!groups.has(filial)) throw new Error(`Metas Estrelas: Total ${filial} sem vendedores.`);
+  }
+  for (const [filial, entries] of groups) {
+    if (!totals.has(filial)) {
+      throw new Error(`Metas Estrelas: linha Total ${filial} ausente. Inclua a meta total de positivação para validar o rateio.`);
+    }
+    const target = totals.get(filial);
+    const actual = entries.reduce((sum, entry) => sum + BigInt(entry.result.calibracao_pos), 0n);
+    if (actual === BigInt(target)) continue; // Respect already reconciled/manual allocations.
 
-    results.push({
-      filial: filial,
-      cod_rca: codRca,
-      calibracao_salty: calcSalty,
-      calibracao_foods: calcFoods,
-      calibracao_pos: calcPos,
-      mes: parseInt(mes, 10),
-      ano: parseInt(ano, 10),
+    // Rebuild from the original Flash-based weights, never from rounded values.
+    // Allocate the integer part, then award the remaining units to the greatest
+    // fractional remainders (tie: smaller RCA). Exact integer arithmetic avoids
+    // floating-point errors and preserves zero-weight sellers.
+    const weights = entries.map(e => BigInt(estrelasInteger(e.weight, `Meta Pos Salty do RCA ${e.result.cod_rca} (filial ${filial})`)));
+    const totalWeight = weights.reduce((sum, value) => sum + value, 0n);
+    if (totalWeight === 0n && target > 0) {
+      throw new Error(`Metas Estrelas: filial ${filial} tem meta positiva mas nenhuma base de rateio.`);
+    }
+    const shares = entries.map((entry, index) => {
+      const numerator = BigInt(target) * weights[index];
+      return {
+        result: entry.result,
+        units: totalWeight === 0n ? 0n : numerator / totalWeight,
+        remainder: totalWeight === 0n ? 0n : numerator % totalWeight,
+      };
     });
+    const missing = BigInt(target) - shares.reduce((sum, share) => sum + share.units, 0n);
+    const ranked = [...shares].sort((a, b) => a.remainder === b.remainder
+      ? a.result.cod_rca - b.result.cod_rca
+      : a.remainder > b.remainder ? -1 : 1);
+    for (let i = 0; i < Number(missing); i++) ranked[i].units += 1n;
+    for (const share of shares) share.result.calibracao_pos = Number(share.units);
+    if (entries.reduce((sum, e) => sum + e.result.calibracao_pos, 0) !== target) {
+      throw new Error(`Metas Estrelas: não foi possível reconciliar o Total ${filial}.`);
+    }
   }
   return results;
 }
@@ -2090,7 +2164,7 @@ if (typeof self !== "undefined") {
 
       // Process Metas Estrelas
       let finalMetaEstrelas = null;
-      if (metaEstrelasDataRaw && metaEstrelasDataRaw.length > 0) {
+      if (metaEstrelasFile) {
         self.postMessage({
           type: "progress",
           status: "Processando Metas Estrelas...",
@@ -2148,6 +2222,7 @@ if (typeof module !== "undefined" && module.exports) {
     isIbgeCode,
     generateHash,
     normalizeCityName,
+    processMetasEstrelas,
   };
 }
 
